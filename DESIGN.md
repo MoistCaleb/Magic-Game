@@ -56,6 +56,107 @@ Brambleford is forgetting things. Mote sets out to find what his neighbours have
 
 **Rough hours**: morning 0.5, village and board 2.5, Old Road 1.5, Ember Hollow 2.5, Lantern Night 0.5, activities and side content 1 to 2. About 8.5.
 
+### Act 2: The Missing People
+Act 1's lost things were objects. Act 2's are people. Each region ends with Mote learning who someone was, and each memory gives him the rune that opens the way to the next place. The act ends at Glasswater, learning who Maple really is. About 8 to 10 hours.
+
+**The chain of runes**: Kindle's memory (end of Act 1) gives the **light** rune, which burns back the fog to Lanternfen. Rosamund's memory gives the **stitch** rune, which sews up the torn pass to Thimbleton. Cassius's memory gives the **frost** rune, which freezes a road across the water to Glasswater. Ansel's memory gives the shape of the **seal** itself, which matters at the very end.
+
+**Brambleford between regions (tier 1)**: the Lost & Found board starts filling with people instead of things. *LOST: my mum. -Bun* (Bun has never had one). *FOUND: our sister. -C&P*. A note in a stranger's hand: *has anyone seen Tamsin?* Pudding's register gains pages, one per year, every one listing a Mote. The lanterns are still in the statue's hand, and at night they shine toward the next place you need to go.
+
+#### Lanternfen (marsh village on stilts), about 2.5 hours
+Fog, reeds, boardwalks on stilts, and a lantern in every window. The fog moves; paths are only there while they're lit. **Mechanic**: light lamps to push back fog and find the way; raise boardwalks; wisps that lead you astray.
+
+| Resident | | Voice and part |
+|---|---|---|
+| **Gil**, the ferryman | fake | Punts you around and tells water jokes. "First ride's free. The rest are also free. I don't know what money is." |
+| **Dimity**, a girl with moths in jars | fake | Names every moth. Lets them go at night "so they can find the light". Ties to Maple. |
+| **The Bog Choir**, five frogs | fake | Sing on the hour. They know the **second verse** of Bun's lullaby, gap and all. |
+| **Agnes Reedwright**, the lantern-maker | real | Rosamund's old neighbour. Makes one lantern every night for "the house on the hill" and can't say why. Remembers there was a boy. Wraps her hands in wax as they change. |
+
+**Lost things**: the lamps that keep going out; a boat that drifted into the fog; the house that moves when nobody's looking; the second verse.
+
+**The house on the hill**: Rosamund's. A lantern in the window that has never gone out. A child's bedroom, height marks pencilled up the door frame that stop when the child was about Mote's size. A chair turned to face the window.
+
+**Boss: Rosamund Hollowmere, a lanternfly.**
+1. *The Lamplady*: a kind giant lantern spirit who calls Mote "my boy" and doesn't want him to leave. She pulls the fog in around the arena to keep him home.
+2. The lantern cracks. Waxy spotted wings; she hops, and the spots look like eyes.
+3. The lantern is her abdomen, and the light inside is something being digested. She sings the lullaby, and the gap is filled: **Vesper**. The first time the player hears the name sung. Mote doesn't seem to notice.
+
+**Memory**: his mother's face. She waited for years: the Hollow took him from her but not the habit of waiting, the same way Maple sets the second cup.
+
+**Loop hints**: a husk in the reeds, facing her window. Note to Myself: *She always asks me to stay. One year I did. -M*
+
+**Creatures**: Puddlepup (a tadpole-frog that flops after you, common), Mossnap (a mossy snapping turtle, heavy), Wisp (a little will-o'-the-wisp with a face, caster, which leads you into the fog).
+
+#### Thimbleton (town of tailors and toymakers), about 2.5 hours
+A patchwork town: houses stitched from fabric, cobbles made of buttons, toys that walk about on errands. Everyone has a **name-tag sewn into their collar**. **Mechanic**: the stitch rune sews torn ground and bridges back together and mends broken things; rope puzzles.
+
+| Resident | | Voice and part |
+|---|---|---|
+| **Button**, the doorman | fake | A toy soldier who salutes everything, including doors. |
+| **Spool & Bobbin** | fake | Two wind-up mice who argue about which of them is the left one. |
+| **Mrs Tuck**, the landlady | fake | Fusses, measures you, tuts. |
+| **Odette Fairweather**, Cassius's apprentice | real | Keeps the shop running alone. Her fingers are pricked raw from sewing name-tags all day, because she promised him she wouldn't stop. |
+
+**The tags**: Cassius sewed a name into everything and everyone so the town could never be forgotten the way Vesper was. The real people's tags have their names. **The fake residents' tags are blank.** Another clue for the player to notice.
+
+**Lost things**: buttons; a doll's voice; Mrs Tuck's measuring tape; the pattern for a coat. The coat is in the back room, finished. It's far too tall for Mote. The size label says *V.H.*
+
+**Boss: Cassius Penhallow, a bagworm.** Vesper's rival at the academy, then his best friend. The only person who nearly remembered him. He felt the gap and tried to sew Vesper's name back into the world, one letter on every tag in town, thousands of them, until he sewed himself in.
+1. *The Tailor*: a cheerful giant tailor's dummy who measures Mote and insists his size is wrong. "You're far too short, old thing. Hold still, let me fix it."
+2. The dummy comes unstitched: inside is a bagworm case made of fabric and name-tags. It spits silk and reels you in.
+3. The larva comes out, pinned with needles. The tags scattered across the arena floor spell VESPER.
+
+**Memory**: the rivalry and the friendship, and his real height. Mote is the wrong size.
+
+**Loop hints**: a husk with a name-tag sewn in: *MOTE (41)*. Note to Myself: *Cassius measured me again. I'm smaller than last year. -M* (each loop he comes back a little smaller).
+
+**Creatures**: Spoolie (a walking spool of thread, common), Ragbear (a patched teddy bear, heavy), Marionette (a puppet that casts from its strings, caster).
+
+#### Glasswater (frozen lake), about 2.5 hours
+A wide frozen lake under a white sky, a fishing hamlet of ice huts on the shore. Under the ice, if you look, faces looking up. **Mechanic**: freeze water into bridges, crack ice to drop things through, skating, ice fishing.
+
+**Fen comes with you.** For the first time she goes on the water. She doesn't talk much. She is there for every step.
+
+**Before you go: the empty cottage.** Fen has the key (she's always had it). Inside: tally marks scratched on the back of the door, years of them. A letter to *Margery*. A cellar with a tunnel going down, which you can't follow yet.
+
+| Resident | | Voice and part |
+|---|---|---|
+| **The ice-fishers** | fake | Three of them, always catching the same fish and throwing it back. "Same fish. Good fish." |
+| **Pip & Lark**, skating kids | fake | Race you. Cheat. |
+| **Old Brannock**, the net-mender | real | Knew Ansel. Won't look at the middle of the lake. |
+
+**Lost things**: a skate; the fish ("there used to be lots of fish"); Fen's brother.
+
+**Ansel's story**: Vesper's friend, a fisherman with a gift for runes, who helped carve the seal. Afterwards the Hollow got into him. He locked himself in the cottage so Margery wouldn't see what he was becoming. The thing inside him left through the cellar, and walked out onto the lake. Margery went after him.
+
+**Boss: Ansel, a water strider.**
+1. *The Skater*: a gentle tall figure skating slow circles on the ice, who waves.
+2. Legs too long. He skims the surface without breaking it and pulls you across the ice.
+3. The ice breaks. His body is frozen below, looking up, and the strider is the Hollow wearing his outline. Next to him under the ice, holding his hand, is **Margery**. She looks exactly like Maple.
+
+**Memory**: the seal, and how it was made.
+
+**The end of Act 2**: back in Brambleford, Maple has poured the second cup. You can tell her or not.
+- Tell her: she listens, smiles, and says *"That's a lovely story, dear,"* and pours the tea away. That night she says goodnight to it anyway.
+- Don't: she asks if you'd like to sit in the other chair. It's warm.
+
+The corruption tier goes to 2.
+
+**Loop hints**: a Note to Myself in the cottage: *Don't open the door. You'll open it anyway. -M*. And under the ice in the middle of the lake: a line of Mote husks, dozens of them, all walking toward the centre.
+
+**Creatures**: Shiverpup (a seal pup, common), Floe (a fat walrus, heavy), Hoarlight (a little snow-lantern ghost, caster).
+
+#### Act 2 side content
+- **Lantern post**: send a lantern from one town's post to another; it's fast travel.
+- **Bun's verses**: one hidden in every region.
+- **Tailoring** in Thimbleton: robes and hats (cosmetic).
+- **Fishing spots** in every region, each with a fish that isn't quite a fish at tier 2.
+- **Hettie's recipe chain**: an ingredient from every town. The buns get more popular, and taste of less.
+- Elites guarding husks and notes.
+
+**Rough hours**: Brambleford returns 1, Lanternfen 2.5, Thimbleton 2.5, Glasswater 2.5, side content 1 to 1.5. About 10.
+
 ### Length and regions
 Aim: a 20 to 30 hour game, about 2 to 3 hours per region. Each region has its own settlement (with real and fake residents), lost-things quests, three creature species, a terrain mechanic, a Mote husk and a note to himself, and a boss who was someone Vesper knew. Brambleford keeps changing between acts so going home stays worth it. Build one region at a time, complete, rather than roughing out all of them.
 
