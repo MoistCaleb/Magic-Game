@@ -25,6 +25,16 @@ Cute on the surface, dark underneath.
 5. **The cute world.** Familiar companion, cosmetic hats and robes, a home village that grows as you help it.
 6. **Regions, each with its own terrain mechanic.**
 
+## World structure: one open world
+
+No waves or rounds. One continuous world you walk across: enemies roam, ambush and guard places, and fights happen wherever you are.
+
+**Forgotten places, remembered roads.** The world forgot places along with him. Regions he can't remember are not on the map: the edge of what's known fades into a soft white mist, and roads stop in mid-air. When he recovers a memory, the road to the next region **fades back into existence** in front of you. It's whimsical on the surface (a path of glowing stones appearing), but every road that comes back is the seal getting weaker.
+
+**The world is the crater.** Brambleford sits at the centre of the ancient crater from his last Singularity. The regions are arranged around its rim, and the paths between them are also gated by terrain that needs a relearned rune: a lava river (Ember Hollow's cooling rune), a cracked chasm (the raising rune), a frozen waterfall. **The Hollow Below is directly under the village.** The ending is digging straight down where the game began.
+
+Tech: the world is split into terrain chunks that stream in around the player, each its own heightfield. Damage to each chunk is saved, so craters persist. Fog limits draw distance on phones.
+
 ## Regions (draft order)
 
 | Region | Terrain mechanic | Surface | Underneath |
@@ -45,15 +55,24 @@ Every enemy family has three tiers that appear as the seal weakens (story progre
 | 2: Uncanny | Slightly wrong: extra eyes, a fixed smile, moves too smoothly | Slimes with a human tooth inside, eyes that track you |
 | 3: Grotesque | Flesh, stitching, faces where faces shouldn't be | Slimes holding fragments of villagers' faces, weeping |
 
+Roaming enemies use the tier set by story progress. **Bosses escalate within the fight itself:**
+
+- **Phase 1 (cute):** looks like a big friendly version of a tier-1 creature. The disguise is intact.
+- **Phase 2 (cracks):** damage breaks the shell. Something uncanny shows through, and the arena changes (the ground splits, the palette drains).
+- **Phase 3 (revealed):** the full grotesque form. Each boss was someone he knew, someone erased along with him. The final form shows a face, and at the end, a name.
+- **After:** defeating a boss returns a memory, which is also a rune. The road to the next region appears, and the seal weakens.
+
+Each boss fight is built around the region's terrain mechanic (lava, ice, bridges), so the arena itself is part of the puzzle.
+
 Technique: one base model per family plus procedural mutation layers (extra eyes, teeth, tendrils, vertex-wobble shader, desaturated palette), so escalation is cheap to author. The world palette also cools and desaturates as acts progress, while the wizard always stays bright and cute. That contrast is the point.
 
 ## Build plan
 
-The current wave arena becomes the combat encounter system, and stays as a "Trials" mode.
+The wave arena is replaced by open-world combat; its spells, effects and terrain carry over.
 
-1. **Foundations:** scene/map system (several heightfield maps, travel between them), save to local storage, dialogue boxes with portraits, interact prompts, NPCs.
+1. **Foundations:** an open world from streamed terrain chunks (with damage saved per chunk), roaming enemies in place of waves, saving to local storage, dialogue boxes with portraits, interact prompts, NPCs, and the mist edge with roads that appear.
 2. **Brambleford + the familiar:** walk around the village, talk to people, the first quest, the tutorial runes (line, V). The familiar follows and talks.
-3. **Ember Hollow slice:** learn a new earth rune (raise ground), a lava puzzle, dig up the first mural (memory fragment #1), a tier-1 boss.
+3. **Ember Hollow slice:** the road appears, learn a new earth rune (raise ground), a lava puzzle, dig up the first mural (memory fragment #1), the first three-phase boss.
 4. **Cosy loops:** brewing minigame, hats.
 5. **Enemy tier system:** mutation layers; switch tier with story flags.
 
