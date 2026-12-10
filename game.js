@@ -8,7 +8,8 @@ import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
 import { createQuests } from './quests.js';
-import { addBugParts, animBug } from './corruption.js';
+import { makeCreature } from './creatures.js';
+import { makeKit } from './characters.js';
 
 // =====================================================================
 //  CONFIG
@@ -565,26 +566,16 @@ const iceMat = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2aa
 // Elites: rarer, tougher, one modifier, one corruption tier further along than everything else.
 const ELITE_NAMES = { grunt: ['Gnawing Thing', 'The Hungry One', 'The Clicker'], brute: ['Old Carapace', 'The Heavy Brood', 'Shellback'], caster: ['Many-Eyes', 'The Whisperer', 'Lantern Moth'] };
 const ELITE_MODS = { swift: 'Swift', armored: 'Armored', brood: 'Brood' };
+const EK = makeKit(TOON_GRAD);
 function makeEnemy(type, x, z, opts = {}) {
   const T = TYPES[type];
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.55, flatShading: true, emissive: 0x000000 });
-  const body = new THREE.Mesh(geo[type], mat);
-  g.add(body);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...T.eye) });
   const r = T.radius;
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(geo.eye, eyeMat); e.position.set(0.22 * s * r / 0.6, 0.12 * r, 0.52 * r); e.scale.setScalar(r / 0.6); g.add(e);
-    if (type !== 'caster') { const h = new THREE.Mesh(geo.horn, mat); h.position.set(0.35 * s * r / 0.6, 0.5 * r, 0); h.rotation.z = -0.5 * s; h.scale.setScalar(r / 0.6); g.add(h); }
-  }
-  if (type === 'caster') {
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 4, 1) }));
-    core.position.z = 0.65; g.add(core); g.userData.core = core;
-  }
-  const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
-  // bug traits for the world's corruption tier (elites are a step further gone)
+  // the world's corruption tier shapes them (elites are a step further gone)
   const elite = !!opts.elite, tier = Math.min(3, (flags.corruption || 0) + (elite ? 1 : 0));
-  const bug = addBugParts(g, r, tier, T.y);
+  const C = makeCreature(EK, type, T, tier);
+  const g = C.group, body = C.body, mat = C.mat;
+  if (C.core) g.userData.core = C.core;
+  const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
   if (elite) { const halo = new THREE.Mesh(ringGeo, addMat(new THREE.Color(2.4, 1.6, 0.3), 0.7)); halo.rotation.x = -Math.PI / 2; halo.position.y = -T.y + 0.08; halo.scale.setScalar(r * 2.2); g.add(halo); g.userData.halo = halo; }
   g.position.set(x, groundAt(x, z) + T.y, z);
   scene.add(g);
@@ -593,8 +584,8 @@ function makeEnemy(type, x, z, opts = {}) {
     type, T, mesh: g, body, mat, shell, pos: g.position, vel: new THREE.Vector3(),
     hp: T.hp * (1 + 0.1 * (wave - 1)), maxHp: T.hp * (1 + 0.1 * (wave - 1)), radius: r,
     speed: T.speed * (1 + 0.025 * (wave - 1)), flash: 0, frozen: 0, slow: 0, dead: false, spawnT: 0,
-    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, aggro: false, home: { x, z }, wander: null, wanderT: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
-    bug, size: 1, elite,
+    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, aggro: false, home: { x, z }, wander: null, wanderT: 0, baseEmi: mat.emissive.clone(),
+    anim: C.anim, size: 1, elite,
   };
   if (elite) {
     const names = ELITE_NAMES[type], mods = Object.keys(ELITE_MODS);
@@ -1770,9 +1761,8 @@ function update(dtReal) {
     e.pos.y = gy + e.T.y;
     if (!frozen) {
       if (e.aggro) e.mesh.rotation.y = Math.atan2(to.x, to.z); else if (want.lengthSq() > 0.01) e.mesh.rotation.y = Math.atan2(want.x, want.z);
-      e.pos.y += e.type === 'caster' ? Math.sin(e.phase * 2) * 0.3 : Math.abs(Math.sin(e.phase * 8)) * 0.15;
-      e.body.rotation.x = e.type === 'caster' ? e.phase * 2 : Math.sin(e.phase * 8) * 0.15;
-      animBug(e.bug, e.body, e.phase, Math.min(1, want.length()));
+      if (e.type === 'caster') e.pos.y += Math.sin(e.phase * 2) * 0.3;
+      e.anim(e.phase, Math.min(1, want.length()));
     }
     // Molten ground burns anything standing in it
     const heatHere = terrain.heatAt(e.pos.x, e.pos.z);

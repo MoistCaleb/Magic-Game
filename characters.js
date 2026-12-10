@@ -148,12 +148,12 @@ export function makeVillager(K, o) {
   const outfit = K.toon(o.outfit, 0.18), skin = K.toon(o.skin ?? 0xffd6c2, 0.2), hair = K.toon(o.hair, 0.2), trim = K.toon(o.trim ?? 0xffffff, 0.2);
   const pts = (o.body || [[0.001, 0], [0.48, 0.02], [0.52, 0.12], [0.46, 0.4], [0.34, 0.7], [0.26, 0.86], [0.001, 0.9]]).map(([x, y]) => new THREE.Vector2(x, y));
   const body = K.mesh(new THREE.LatheGeometry(pts, 18), outfit); rig.add(body);
-  for (const s of [-1, 1]) { const f = K.mesh(new THREE.SphereGeometry(0.13, 10, 8), K.toon(0x5b3a2a), 0.17 * s, 0.06, 0.08); f.scale.set(1, 0.6, 1.3); rig.add(f); }
+  const feet = [-1, 1].map(s => { const f = K.mesh(new THREE.SphereGeometry(0.13, 10, 8), K.toon(0x5b3a2a), 0.17 * s, 0.06, 0.08); f.scale.set(1, 0.6, 1.3); rig.add(f); return f; });
   const hands = [-1, 1].map(s => { const h = K.mesh(new THREE.SphereGeometry(0.11, 10, 8), skin, 0.42 * s, 0.45, 0.12); rig.add(h); return h; });
   const head = new THREE.Group(); head.position.y = 1.28; rig.add(head);
   const skull = K.mesh(new THREE.SphereGeometry(0.5, 22, 16), skin); skull.scale.set(1, 0.94, 0.95); head.add(skull);
   // eyes: dots, or happy arcs for the old and kindly
-  const eyes = [];
+  const eyes = [], blush = [], hairs = [];
   for (const s of [-1, 1]) {
     let e;
     if (o.eyes === 'arc') { e = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 5, 12, Math.PI), K.basic(0x241640)); }
@@ -163,12 +163,12 @@ export function makeVillager(K, o) {
       const h = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 4), K.basic(0xffffff)); h.position.set(0.02 * s, 0.04, 0.03); e.add(h);
     }
     e.position.set(0.18 * s, -0.02, 0.46); e.rotation.y = 0.35 * s; head.add(e); eyes.push(e);
-    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), K.basic(0xff9aa8)); blush.scale.set(1.2, 0.6, 0.3); blush.position.set(0.3 * s, -0.13, 0.38); blush.rotation.y = 0.6 * s; head.add(blush);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), K.basic(0xff9aa8)); bl.scale.set(1.2, 0.6, 0.3); bl.position.set(0.3 * s, -0.13, 0.38); bl.rotation.y = 0.6 * s; head.add(bl); blush.push(bl);
   }
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 4, 10, Math.PI), K.basic(0x241640)); mouth.position.set(0, -0.16, 0.47); mouth.rotation.z = Math.PI; head.add(mouth);
   // hair
-  const back = K.mesh(new THREE.SphereGeometry(0.5, 16, 12), hair, 0, 0.06, -0.1); back.scale.set(1.03, 0.96, 0.92); head.add(back);
-  for (let i = -2; i <= 2; i++) { const b = K.mesh(new THREE.SphereGeometry(0.15, 10, 8), hair, i * 0.15, 0.28 - Math.abs(i) * 0.04, 0.36 - Math.abs(i) * 0.05); b.scale.set(1, 0.8, 0.75); head.add(b); }
+  const back = K.mesh(new THREE.SphereGeometry(0.5, 16, 12), hair, 0, 0.06, -0.1); back.scale.set(1.03, 0.96, 0.92); head.add(back); hairs.push(back);
+  for (let i = -2; i <= 2; i++) { const b = K.mesh(new THREE.SphereGeometry(0.15, 10, 8), hair, i * 0.15, 0.28 - Math.abs(i) * 0.04, 0.36 - Math.abs(i) * 0.05); b.scale.set(1, 0.8, 0.75); head.add(b); hairs.push(b); }
   if (o.style === 'bun') { head.add(K.mesh(new THREE.SphereGeometry(0.2, 12, 10), hair, 0, 0.48, -0.18)); const sh = K.mesh(new THREE.TorusGeometry(0.33, 0.1, 8, 20), trim, 0, 0.82, 0); sh.rotation.x = Math.PI / 2; rig.add(sh); }
   if (o.style === 'ears') { // a hood with bunny ears
     const hood = K.mesh(new THREE.SphereGeometry(0.56, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), outfit, 0, 0.04, -0.06); head.add(hood);
@@ -182,17 +182,27 @@ export function makeVillager(K, o) {
   if (o.prop === 'cane') { const c = K.mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 6), K.toon(0x8a5a32), 0.48, 0.15, 0.18); rig.add(c); hands[1].position.set(0.48, 0.62, 0.18); }
   if (o.prop === 'pin') { const p = K.mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8), K.toon(0xd9a066), 0, 0.5, 0.36); p.rotation.z = Math.PI / 2; rig.add(p); hands[0].position.set(-0.36, 0.5, 0.36); hands[1].position.set(0.36, 0.5, 0.36); }
   g.scale.setScalar(o.scale ?? 1.15);
-  return { group: g, rig, head, hands, eyes, mouth, phase: Math.random() * 6, blinkT: Math.random() * 3, talk: 0 };
+  return { group: g, rig, head, hands, eyes, mouth, body, skull, back, feet, blush, hairs, outfit, phase: Math.random() * 6, blinkT: Math.random() * 3, talk: 0 };
 }
 export function animVillager(v, dt, time, lookYaw = 0, bounce = 0) {
   const t = time + v.phase;
   v.rig.scale.y = 1 + Math.sin(t * 2.4) * 0.025 + bounce * Math.abs(Math.sin(t * 9)) * 0.06;
   v.rig.position.y = bounce * Math.abs(Math.sin(t * 9)) * 0.12;
-  v.head.rotation.y += (lookYaw - v.head.rotation.y) * Math.min(1, dt * 4);
-  v.head.rotation.z = Math.sin(t * 1.3) * 0.05;
+  const u = v.uncanny || 0;
+  if (!u) { v.head.rotation.y += (lookYaw - v.head.rotation.y) * Math.min(1, dt * 4); v.head.rotation.z = Math.sin(t * 1.3) * 0.05; }
+  else {
+    // they don't turn their heads any more, the head is just pointing somewhere else
+    if (Math.abs(lookYaw - v.head.rotation.y) > 0.3 || Math.random() < dt * 0.4) v.head.rotation.y = lookYaw + (Math.random() - 0.5) * 0.15;
+    v.tiltT = (v.tiltT ?? 4 + Math.random() * 6) - dt;
+    if (v.tiltT < 0) { v.tilt = v.tilt ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.45 + u * 0.25); v.tiltT = v.tilt ? 0.8 + Math.random() * 1.5 : 4 + Math.random() * 8; }
+    v.head.rotation.z = v.tilt || 0;
+    if (u >= 3 && Math.random() < dt * 1.5) v.rig.position.x = (Math.random() - 0.5) * 0.08; // skitter
+    if (v.legs) for (const L of v.legs) L.knee.rotation.z = L.k0 + Math.sin(t * 22 + L.ph) * 0.12 * L.side;
+  }
   v.talk = Math.max(0, v.talk - dt);
   v.mouth.scale.y = v.talk > 0 ? 1 + Math.abs(Math.sin(t * 14)) * 1.2 : 1;
   v.blinkT -= dt; if (v.blinkT < -0.1) v.blinkT = 2 + Math.random() * 3;
+  if (v.uncanny) v.blinkT = 1; // they've stopped blinking
   for (const e of v.eyes) e.scale.y = v.blinkT < 0 ? 0.15 : 1;
 }
 

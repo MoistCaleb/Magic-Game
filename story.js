@@ -95,7 +95,7 @@ export function createVillage(ctx) {
     bun: { outfit: 0xffd84a, hair: 0xa0603a, style: 'ears', scale: 0.82 },
     hettie: { outfit: 0x6aa86a, hair: 0x7a3a2a, trim: 0xe05a5a, style: 'kerchief', prop: 'pin', scale: 1.2 },
   };
-  const buildNpc = (id) => { const v = makeVillager(K, NPC_LOOK[id]); corruptVillager(v, id, tier); return v; };
+  const buildNpc = (id) => { const v = makeVillager(K, NPC_LOOK[id]); corruptVillager(K, v, id, tier); return v; };
   const npcs = {
     maple: { home: { x: -10.8, z: 6.8 }, r: 2.8 },
     bun: { home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
