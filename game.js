@@ -465,17 +465,16 @@ const W = {}; // rig parts animated each frame
   const hat = W.hat = new THREE.Group(); hat.position.set(0, 0.36, -0.1); hat.rotation.x = -0.32; head.add(hat);
   const brim = mesh(new THREE.SphereGeometry(1, 28, 10), robeMat); brim.scale.set(0.76, 0.07, 0.76); hat.add(brim);
   const band = mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.14, 20, 1, true), gold, 0, 0.1, 0, false); hat.add(band);
-  const segs = [[0.48, 0.3, 0.55], [0.3, 0.17, 0.45], [0.17, 0.02, 0.42]];
-  let parent = hat, y0 = 0.05; W.hatJoints = [];
-  for (const [r0, r1, h] of segs) {
-    const j = new THREE.Group(); j.position.y = y0; parent.add(j); W.hatJoints.push(j);
-    j.add(mesh(new THREE.CylinderGeometry(r1, r0, h, 18, 2, true), robeMat, 0, h / 2, 0));
-    parent = j; y0 = h;
-  }
+  // One continuous cone whose vertices are bent along a curved spine each frame, so it flops without splitting.
+  const HAT_H = 1.42, coneGeo = new THREE.CylinderGeometry(0.02, 0.48, HAT_H, 18, 14, true);
+  coneGeo.translate(0, HAT_H / 2 + 0.05, 0);
+  coneGeo.attributes.position.setUsage(THREE.DynamicDrawUsage); coneGeo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  W.hatCone = { geo: coneGeo, rest: coneGeo.attributes.position.array.slice(), restN: coneGeo.attributes.normal.array.slice(), H: HAT_H, y0: 0.05 };
+  hat.add(mesh(coneGeo, robeMat));
   const starShape = new THREE.Shape();
   for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
   const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 2 }); starGeo.center();
-  const charm = W.charm = new THREE.Mesh(starGeo, basic(new THREE.Color(3, 2.4, 0.8))); charm.scale.setScalar(0.1); charm.position.y = 0.47; parent.add(charm);
+  const charm = W.charm = new THREE.Mesh(starGeo, basic(new THREE.Color(3, 2.4, 0.8))); charm.scale.setScalar(0.1); hat.add(charm);
 
   // star wand-staff (staff tip = spell origin)
   const staff = new THREE.Group();
@@ -498,6 +497,29 @@ const W = {}; // rig parts animated each frame
   sig.rotation.x = -Math.PI / 2; sig.position.y = 0.04; sig.scale.setScalar(1.0);
   wizard.add(sig); wizard.userData.sigil = sig;
   W.blinkT = 2; W.happy = 0; W.hatV = new THREE.Vector2(); W.hatX = new THREE.Vector2(); W.step = 0;
+}
+// Bend the hat cone: the tilt grows toward the tip (bx: back/forward, bz: sideways, radians at the tip).
+function bendHat(bx, bz) {
+  const c = W.hatCone, pos = c.geo.attributes.position, nor = c.geo.attributes.normal, P = pos.array, N = nor.array;
+  const rings = 15, cols = 19, step = c.H / (rings - 1);
+  let px = 0, py = c.y0, pz = 0; // CylinderGeometry rows run tip to base, so walk the spine from the last row up
+  for (let r = rings - 1; r >= 0; r--) {
+    const t = (rings - 1 - r) / (rings - 1), k = Math.pow(t, 1.6);
+    const ax = bx * k, az = bz * k, cx = Math.cos(ax), sxn = Math.sin(ax), cz = Math.cos(az), szn = Math.sin(az);
+    if (r < rings - 1) { const kp = Math.pow(t - 1 / (rings - 1), 1.6), ax2 = bx * (k + kp) / 2, az2 = bz * (k + kp) / 2;
+      px += -Math.sin(az2) * step; py += Math.cos(ax2) * Math.cos(az2) * step; pz += Math.sin(ax2) * step; }
+    for (let col = 0; col < cols; col++) {
+      const i = (r * cols + col) * 3, ox = c.rest[i], oz = c.rest[i + 2];
+      // rotate the ring offset about x then z
+      const y1 = -oz * sxn, z1 = oz * cx;
+      P[i] = px + ox * cz - y1 * szn; P[i + 1] = py + ox * szn + y1 * cz; P[i + 2] = pz + z1;
+      const nx = c.restN[i], ny = c.restN[i + 1], nz = c.restN[i + 2];
+      const ny1 = ny * cx - nz * sxn, nz1 = ny * sxn + nz * cx;
+      N[i] = nx * cz - ny1 * szn; N[i + 1] = nx * szn + ny1 * cz; N[i + 2] = nz1;
+    }
+    if (r === 0) W.charm.position.set(px, py + 0.04, pz);
+  }
+  pos.needsUpdate = true; nor.needsUpdate = true;
 }
 function tipWorld() { return staffTip.getWorldPosition(new THREE.Vector3()); }
 
@@ -1423,10 +1445,7 @@ function update(dtReal) {
   const tx = -lvz * 0.05 - hop * 0.15, tz = lvx * 0.05;
   W.hatV.x += ((tx - W.hatX.x) * 70 - W.hatV.x * 7) * dt; W.hatV.y += ((tz - W.hatX.y) * 70 - W.hatV.y * 7) * dt;
   W.hatX.x += W.hatV.x * dt; W.hatX.y += W.hatV.y * dt;
-  W.hatJoints.forEach((j, i) => {
-    j.rotation.x = -0.12 - i * 0.28 + W.hatX.x * (0.6 + i * 0.5) + Math.sin(time * 2 + i) * 0.03;
-    j.rotation.z = W.hatX.y * (0.6 + i * 0.5) + Math.sin(time * 1.7 + i) * 0.03;
-  });
+  bendHat(-1.15 + W.hatX.x * 3.2 + Math.sin(time * 2) * 0.06, W.hatX.y * 3.2 + Math.sin(time * 1.7) * 0.06);
   W.charm.rotation.y += dt * 2;
   W.scarfTail.rotation.x = -0.25 - lvz * 0.06 + Math.sin(time * 6) * 0.08 * (0.3 + moving);
   W.scarfTail.rotation.z = lvx * 0.05;
