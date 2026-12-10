@@ -82,9 +82,29 @@ Open questions: what the Hollow actually is.
 
 - **Mote**: the wizard, as the village knows him. Cheerful, a little vague, sure he has always lived here.
 - **Vesper Hollowmere**: who he was. Nobody remembers the name. The statue's plaque wears it off every year: `V····· H·······E`.
-- **Whiskers**: his familiar, a praying mantis who is completely certain it is a cat. Collar, bell, says "mrow", grooms its serrated forelegs. It knows exactly who Mote was and is keeping very quiet about it. After the first memory it says "meow" for the first time, and it sounds practised.
+- **Whiskers**: his familiar, a praying mantis who is completely certain it is a cat. Collar, bell, says "mrow", grooms its serrated forelegs. **It is the true evil of the world** (see below). After the first memory it says "meow" for the first time, and it sounds practised.
 - **Old Maple**: kindly, forgetful in a way that is starting to look like a pattern. "Since always, dear."
 - **Bun**: a kid in a bunny hood who runs laps round the statue "so he doesn't wake up".
 - **Hettie**: the baker. Gives out sweetbuns (full heal). Tells you about the statue.
-- **The statue**: a stone Mote, three times his size, face rubbed smooth, staff raised. Nobody finds this strange.
+- **The statue**: a tall hooded, bearded wizard, face worn smooth, staff raised, the other hand held out as if holding something back. Nothing about it looks like Mote, because Mote's chibi body is not Vesper's real shape. A small stone **cat** sits at its feet. Nobody has ever mentioned the cat. Whiskers goes quiet when you look at it.
 - **The empty cottage**: locked from the inside.
+
+## The true enemy: Whiskers
+
+The cute mantis is the thing the world forgot to be afraid of. Working outline (to refine):
+
+- Vesper Hollowmere sealed something away, and the seal cost him his memory, his shape and the world's memory of him. That something was a bug: a hunger that eats what things *are* and wears what's left.
+- Vesper's real familiar was a cat (the stone cat at the statue's feet). Whiskers is what is wearing the cat's place. It "thinks it's a cat" because it ate one.
+- It stays next to Mote because Mote is the seal. Every memory he recovers loosens it. Whiskers *wants* him to remember, while acting nervous about it.
+- **Tells, from subtle to obvious**: says "mrow" until the first memory, then a practised "meow". Every minute or so, while Mote walks away, it freezes, swivels its head round to watch him, and its pupils shrink (built). Later ideas: an extra pair of legs in one frame of the walk cycle; its shadow is the wrong shape; villagers who pet it forget their own names; the collar bell stops ringing.
+
+## Enemy escalation is bug-ification
+
+Everything that turns grotesque turns more *insect*, because it is all becoming Whiskers' kind. Each tier is a mutation layer on the cute base enemies:
+
+1. **Cute**: round blobs with eyes. No bug traits.
+2. **Something off**: a pair of thin jointed legs under the body, antennae, eyes that are slightly too glossy and faceted.
+3. **Clearly bugs**: mandibles that open sideways, segmented bodies, chitin plates where the fur was, compound-eye clusters, clicking audio.
+4. **Should not exist**: amorphous masses of legs, wings and mandibles with no fixed shape, vertex-wobbling chitin, too many eyes, moving in a skitter that ignores the floor.
+
+Bosses run through these tiers in one fight across their three phases. The final reveal is Whiskers itself, the same way: cat, mantis, then the thing under both.

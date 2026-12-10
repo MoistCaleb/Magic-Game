@@ -69,12 +69,12 @@ export function makeMantis(K) {
   const head = new THREE.Group(); head.position.set(0, 1.5, 0.2); body.add(head);
   const skull = K.mesh(new THREE.SphereGeometry(0.3, 20, 14), green); skull.scale.set(1.4, 0.95, 0.85); head.add(skull);
   const chin = K.mesh(new THREE.ConeGeometry(0.14, 0.26, 12), green, 0, -0.24, 0.04); chin.rotation.x = Math.PI; head.add(chin);
-  const eyes = [];
+  const eyes = [], irises = [];
   const eyeM = K.basic(0x1d3324), shine = K.basic(0xffffff), iris = K.basic(new THREE.Color(0.5, 1.6, 0.9));
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.set(0.3 * s, 0.06, 0.08); head.add(e);
     const ball = K.mesh(new THREE.SphereGeometry(0.17, 16, 12), eyeM); ball.scale.set(1, 1.1, 0.9); e.add(ball);
-    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), iris); ir.position.set(0.02 * s, -0.05, 0.11); ir.scale.z = 0.4; e.add(ir);
+    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), iris); ir.position.set(0.02 * s, -0.05, 0.11); ir.scale.z = 0.4; e.add(ir); irises.push(ir);
     const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), shine); h1.position.set(0.05 * s, 0.07, 0.13); e.add(h1);
     const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), shine); h2.position.set(-0.04 * s, -0.06, 0.15); e.add(h2);
     eyes.push(e);
@@ -95,11 +95,22 @@ export function makeMantis(K) {
     return a;
   });
   g.scale.setScalar(0.9);
-  return { group: g, body, head, arms, legs, eyes, antennae, abd, bell, step: 0, groom: 0, groomT: 4, tilt: 0, tiltT: 2, blinkT: 2, look: 0, hopV: 0, y: 0 };
+  return { group: g, body, head, arms, legs, eyes, irises, antennae, abd, bell, stare: 0, step: 0, groom: 0, groomT: 4, tilt: 0, tiltT: 2, blinkT: 2, look: 0, hopV: 0, y: 0 };
 }
 
 // Whiskers' animation. speed is ground speed (m/s), mood: 'idle' | 'nervous' | 'talk'
 export function animMantis(m, dt, time, speed, mood = 'idle') {
+  // The stare: everything stops, the head swivels round to watch Mote, the pupils go small.
+  m.stare = Math.max(0, m.stare - dt);
+  const pupil = m.stare > 0 ? 0.4 : 1;
+  for (const ir of m.irises) { const k = ir.scale.x + (pupil * 0.9 - ir.scale.x) * Math.min(1, dt * 10); ir.scale.set(k, k * 0.94, 0.4); }
+  if (m.stare > 0) {
+    m.body.position.y *= 0.8; m.body.rotation.x *= 0.8; m.groom = 0;
+    let d = m.look - m.head.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    m.head.rotation.y += d * Math.min(1, dt * 9); m.head.rotation.z *= 0.85; m.head.rotation.x *= 0.85;
+    m.eyes[0].scale.y = m.eyes[1].scale.y = 1; // it does not blink
+    return;
+  }
   const moving = Math.min(1, speed / 6);
   m.step += dt * 15 * moving;
   const hop = Math.abs(Math.sin(m.step)) * moving;
@@ -288,4 +299,43 @@ export function bakeStatic(scene, roots) {
     scene.add(new THREE.Mesh(geo, mat));
   }
   return byMat.size;
+}
+
+// The statue in the square: a tall, hooded, bearded wizard with the face worn away,
+// staff raised, other hand out as if holding something back. A stone cat sits at
+// his feet; nobody in the village has ever mentioned it.
+export function makeStatue(K) {
+  const g = new THREE.Group();
+  const stone = K.toon(0xb8ae9e, 0.08), dark = K.toon(0x9a8f80, 0.08), moss = K.toon(0x7f9a5e, 0.1);
+  g.add(K.box(2.6, 1.3, 2.6, stone, 0, 0.65, 0), K.box(3.0, 0.3, 3.0, dark, 0, 0.15, 0));
+  g.add(K.box(1.3, 0.5, 0.08, K.toon(0x8a6a3a, 0.2), 0, 0.7, 1.32, 0.03)); // plaque
+  const fig = new THREE.Group(); fig.position.y = 1.3; g.add(fig);
+  // long robe and a heavy mantle
+  const robe = [[0.001, 0], [0.95, 0], [0.9, 0.3], [0.72, 1.4], [0.55, 2.6], [0.5, 3.3], [0.32, 3.7], [0.001, 3.75]].map(([x, y]) => new THREE.Vector2(x, y));
+  fig.add(K.mesh(new THREE.LatheGeometry(robe, 18), stone));
+  const mantle = K.mesh(new THREE.SphereGeometry(0.75, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), dark, 0, 3.15, 0); mantle.scale.set(1, 0.7, 0.85); fig.add(mantle);
+  fig.add(K.mesh(new THREE.TorusGeometry(0.5, 0.07, 6, 18), dark, 0, 1.9, 0, false)).children.at(-1).rotation.x = Math.PI / 2; // belt
+  // head: deep hood, a smooth blank face, a long beard
+  const head = new THREE.Group(); head.position.set(0, 4.05, 0.05); fig.add(head);
+  const face = K.mesh(new THREE.SphereGeometry(0.34, 16, 12), stone); face.scale.set(0.9, 1.1, 0.95); head.add(face);
+  const hood = K.mesh(new THREE.SphereGeometry(0.48, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), dark, 0, 0.05, -0.08); hood.rotation.x = -0.35; head.add(hood);
+  const hoodTip = K.mesh(new THREE.ConeGeometry(0.2, 0.6, 10), dark, 0, 0.25, -0.5); hoodTip.rotation.x = -1.9; head.add(hoodTip);
+  const beard = K.mesh(new THREE.ConeGeometry(0.28, 1.3, 10), stone, 0, -0.75, 0.22); beard.rotation.x = Math.PI - 0.12; head.add(beard);
+  // right arm raised with the staff, left arm held out, palm forward
+  const sh = (s) => V(0.48 * s, 3.4, 0);
+  fig.add(K.limb(sh(1), V(0.85, 4.2, 0.25), 0.15, stone), K.limb(V(0.85, 4.2, 0.25), V(0.9, 4.9, 0.35), 0.13, stone));
+  fig.add(K.mesh(new THREE.SphereGeometry(0.16, 10, 8), stone, 0.9, 4.95, 0.35));
+  fig.add(K.limb(V(0.92, 3.2, 0.35), V(0.88, 6.4, 0.35), 0.07, dark));
+  const ring = K.mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20, Math.PI * 1.6), stone, 0.88, 6.75, 0.35); ring.rotation.z = Math.PI * 0.7; fig.add(ring);
+  fig.add(K.limb(sh(-1), V(-0.85, 3.3, 0.55), 0.15, stone), K.limb(V(-0.85, 3.3, 0.55), V(-0.95, 3.5, 1.15), 0.13, stone));
+  const palm = K.mesh(new THREE.SphereGeometry(0.17, 10, 8), stone, -0.97, 3.55, 1.25); palm.scale.set(1, 1.2, 0.6); fig.add(palm);
+  // moss creeping up the hem
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, m = K.mesh(new THREE.SphereGeometry(0.22, 8, 6), moss, Math.cos(a) * 0.88, 0.12, Math.sin(a) * 0.88, false); m.scale.set(1.3, 0.6, 1); fig.add(m); }
+  // the cat at his feet
+  const cat = new THREE.Group(); cat.position.set(0.85, 1.3, 1.0); cat.rotation.y = -0.4; g.add(cat);
+  const cb = K.mesh(new THREE.SphereGeometry(0.26, 12, 10), stone, 0, 0.24, 0); cb.scale.set(0.85, 1, 1.05); cat.add(cb);
+  cat.add(K.mesh(new THREE.SphereGeometry(0.17, 12, 10), stone, 0, 0.58, 0.08));
+  for (const s of [-1, 1]) { const e = K.mesh(new THREE.ConeGeometry(0.06, 0.13, 6), stone, 0.09 * s, 0.75, 0.06); e.rotation.z = -0.25 * s; cat.add(e); }
+  const tail = K.mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI), stone, 0.05, 0.04, 0.08); tail.rotation.x = Math.PI / 2; cat.add(tail);
+  return g;
 }

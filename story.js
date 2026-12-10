@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GEO } from './world.js';
-import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic } from './characters.js';
+import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic, makeStatue } from './characters.js';
 import { createDialogue, renderPortrait } from './dialogue.js';
 
 // Brambleford: the cottages, the statue in the square, the villagers, Whiskers,
@@ -43,32 +43,10 @@ export function createVillage(ctx) {
     const cap = K.box(0.5, 0.1, 0.5, K.toon(0x3a2c44, 0.1), x, y + 2.56, z, 0.03); scene.add(cap); statics.push(cap);
     colliders.push({ x, z, rot: 0, hw: 0.2, hd: 0.2 });
   }
-  // The statue: a stone copy of Mote himself, three times his size, face worn smooth.
-  const statue = new THREE.Group();
-  {
-    const stone = K.toon(0xb8ae9e, 0.08), moss = K.toon(0x7f9a5e, 0.1);
-    const plinth = K.box(2.6, 1.3, 2.6, stone, 0, 0.65, 0); statue.add(plinth);
-    statue.add(K.box(3.0, 0.3, 3.0, K.toon(0x857e98, 0.1), 0, 0.15, 0));
-    const plaque = K.box(1.3, 0.5, 0.08, K.toon(0x8a6a3a, 0.2), 0, 0.7, 1.32, 0.03); statue.add(plaque);
-    const copy = W.rig.clone(true);
-    const faceParts = new Set([...W.eyes, ...W.arcs, W.mouth, W.mouthO, W.charm, W.staffStar]);
-    const origs = []; W.rig.traverse(o => origs.push(o));
-    let k = 0;
-    copy.traverse(o => {
-      const src = origs[k++];
-      if (faceParts.has(src)) { o.visible = false; return; }
-      if (!o.isMesh) return;
-      if (o.geometry === W.hatCone.geo) o.geometry = W.hatCone.geo.clone(); // freeze the flop
-      if (!o.material.isShaderMaterial) o.material = (src.parent === W.rig && src.geometry?.type === 'SphereGeometry' && o.position.y < 0.2) ? moss : stone;
-    });
-    copy.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.transparent) o.visible = false; }); // blush
-    // the staff raised high, the off hand out, as if holding something back
-    const st = copy.children.find(c => c.isGroup && c.position.x > 0.8);
-    if (st) { st.rotation.z = -0.25; st.position.y = 0.35; }
-    copy.scale.setScalar(2.0); copy.position.y = 1.3; statue.add(copy);
-    statue.position.set(sq.x, sqY, sq.z); statue.rotation.y = 0.25; scene.add(statue);
-    colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
-  }
+  // The statue: a tall hooded wizard nobody can name, face worn smooth.
+  const statue = makeStatue(K);
+  statue.position.set(sq.x, sqY, sq.z); statue.rotation.y = 0.25; scene.add(statue);
+  colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
   const statuePos = statue.position.clone();
   statics.push(statue);
 
@@ -80,7 +58,7 @@ export function createVillage(ctx) {
 
   // ---- Whiskers
   const cat = makeMantis(K);
-  cat.pos = new THREE.Vector3(player.pos.x - 1.5, 0, player.pos.z + 1); cat.vel = new THREE.Vector3(); cat.mood = 'idle';
+  cat.pos = new THREE.Vector3(player.pos.x - 1.5, 0, player.pos.z + 1); cat.vel = new THREE.Vector3(); cat.mood = 'idle'; cat.stareT = 40 + Math.random() * 40;
   scene.add(cat.group);
 
   // ---- villagers
@@ -170,13 +148,15 @@ export function createVillage(ctx) {
       ? [L('hettie', "Road's back, I hear. The wind's coming from that way now. Smells like smoke."), L('hettie', 'Old smoke. The kind that\'s been waiting.'), L('hettie', 'Here. Take a sweetbun for the road.', { act: ctx.heal })]
       : pick('hettie', [
         [L('hettie', 'Mote! There you are. Sweetbun, fresh out of the oven.', { act: ctx.heal }), L('n', 'You feel warm all the way down.'), L('hettie', "Don't tell Maple, she thinks I put rosemary in everything.")],
-        [L('hettie', 'Funny thing, that statue. Been in the square since before there was a square.', look(sq.x, sq.z)), L('hettie', 'Every spring we carve a name on the plaque, and every year it\'s worn off by autumn.'), L('hettie', "Same hat as yours, though! Ha! Maybe it's your grandad.")],
+        [L('hettie', 'Funny thing, that statue. Been in the square since before there was a square.', look(sq.x, sq.z)), L('hettie', 'Every spring we carve a name on the plaque, and every year it\'s worn off by autumn.'), L('hettie', "Big fellow, whoever he was. Maple says he saved the world. Bun's mum says he ended it."), L('hettie', "I say he's good for business. Folk like a statue.")],
         [L('hettie', 'Sweetbun?', { act: ctx.heal }), L('mote', "You're too kind, Hettie."), L('hettie', "Somebody has to be.")],
       ]),
     statue: () => [
-      L('n', 'A stone wizard, three times your height. Its face has been rubbed perfectly smooth.'),
+      L('n', 'A stone wizard, tall as a house. His face has been worn perfectly smooth.'),
       L('n', 'The plaque reads:  V · · · · ·   H · · · · · · · E'),
-      flags.emberRoad ? L('n', 'For a moment, the stone feels warm under your hand.', { slow: true }) : L('mote', 'Funny. My hat\'s nicer.'),
+      flags.emberRoad ? L('n', 'For a moment, the stone feels warm under your hand.', { slow: true }) : L('mote', 'Hm. Nice beard.'),
+      L('n', 'There is a little stone cat at his feet.'),
+      L('whiskers', '...', { slow: true }),
     ],
     empty: () => pick('empty', [
       [L('n', 'The door is locked. From the inside.'), L('n', 'Nobody has lived here for as long as anyone can remember.'), L('mote', '...Then who locked it?')],
@@ -241,7 +221,9 @@ export function createVillage(ctx) {
     if (state.mode === 'dialogue') { tx = player.pos.x - bz * 1.6 + bx * 0.6; tz = player.pos.z + bx * 1.6 + bz * 0.6; }
     const dx = tx - cat.pos.x, dz = tz - cat.pos.z, d = Math.hypot(dx, dz);
     if (d > 18) { cat.pos.set(tx, 0, tz); cat.vel.set(0, 0, 0); }
-    const want = d > 0.7 ? Math.min(10, (d - 0.5) * 3.2) : 0;
+    // every so often, while Mote walks away, Whiskers stops and watches him go
+    if ((cat.stareT -= dt) <= 0 && state.mode === 'play' && Math.hypot(player.vel.x, player.vel.z) > 3 && d < 6) { cat.stare = 1.7; cat.stareT = 45 + Math.random() * 50; }
+    const want = cat.stare > 0 ? 0 : d > 0.7 ? Math.min(10, (d - 0.5) * 3.2) : 0;
     const vx = d > 0.01 ? dx / d * want : 0, vz = d > 0.01 ? dz / d * want : 0;
     cat.vel.x += (vx - cat.vel.x) * Math.min(1, dt * 6); cat.vel.z += (vz - cat.vel.z) * Math.min(1, dt * 6);
     cat.pos.addScaledVector(cat.vel, dt);
@@ -252,7 +234,9 @@ export function createVillage(ctx) {
     const toP = Math.atan2(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z);
     const yaw = sp > 0.8 ? Math.atan2(cat.vel.x, cat.vel.z) : (state.mode === 'dialogue' || Math.hypot(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z) < 4 ? toP : cat.group.rotation.y);
     let dr = yaw - cat.group.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-    cat.group.rotation.y += dr * Math.min(1, dt * 8);
+    if (cat.stare <= 0) cat.group.rotation.y += dr * Math.min(1, dt * 8);
+    let lk = toP - cat.group.rotation.y; lk = Math.atan2(Math.sin(lk), Math.cos(lk));
+    cat.look = cat.stare > 0 ? lk : 0;
     const mood = dlg.active && dlg.speaker === 'whiskers' && cat.mood === 'idle' ? 'talk' : cat.mood;
     animMantis(cat, dt, time, sp, mood);
 
