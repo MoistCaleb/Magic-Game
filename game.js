@@ -426,7 +426,7 @@ const W = {}; // rig parts animated each frame
   // feet
   W.feet = [-1, 1].map((s) => { const f = mesh(new THREE.SphereGeometry(0.15, 10, 8), boot, 0.19 * s, 0.07, 0.08); f.scale.set(1, 0.6, 1.35); rig.add(f); return f; });
   // mitten hands
-  W.hands = [-1, 1].map((s) => { const h = mesh(new THREE.SphereGeometry(0.12, 10, 8), skin, 0.46 * s, 0.5, 0.12); rig.add(h); return h; });
+  W.hands = [-1, 1].map((s) => { const h = mesh(new THREE.SphereGeometry(0.12, 10, 8), skin, s < 0 ? -0.46 : 0.8, 0.5, 0.12); rig.add(h); return h; });
   // scarf with a fluttering tail
   const scarf = mesh(new THREE.TorusGeometry(0.29, 0.09, 8, 20), scarfM, 0, 0.9, 0); scarf.rotation.x = Math.PI / 2; rig.add(scarf);
   const tail = W.scarfTail = new THREE.Group(); tail.position.set(0.12, 0.88, -0.25); rig.add(tail);
@@ -485,7 +485,7 @@ const W = {}; // rig parts animated each frame
   const star = W.staffStar = new THREE.Mesh(starGeo, orbMat); star.scale.setScalar(0.16); star.position.y = 2.1; staff.add(star);
   staffTip.position.y = 2.1;
   staff.add(staffTip);
-  staff.position.set(0.48, 0, 0.16);
+  staff.position.set(0.84, 0, 0.16); // clear of the hair and hat brim
   rig.add(staff);
   wizard.userData.staff = staff;
   // The staff light lives in the scene, not under the wizard: hiding the wizard (hit flicker, death)
@@ -1416,7 +1416,7 @@ function update(dtReal) {
   W.feet[0].position.z = 0.08 + Math.sin(W.step) * 0.16 * moving; W.feet[1].position.z = 0.08 - Math.sin(W.step) * 0.16 * moving;
   W.feet[0].position.y = 0.07 + Math.max(0, Math.sin(W.step)) * 0.08 * moving; W.feet[1].position.y = 0.07 + Math.max(0, -Math.sin(W.step)) * 0.08 * moving;
   W.hands[0].position.z = 0.12 - Math.sin(W.step) * 0.1 * moving;
-  W.hands[0].position.y = 0.5 + ca * 0.2;
+  W.hands[1].position.z = 0.12 + ca * 0.4; W.hands[1].position.y = 0.5 + ca * 0.2 + hop * 0.03; // wand hand
   // floppy hat + scarf: a spring that lags behind the body's motion
   const cy = Math.cos(wizard.rotation.y), sy = Math.sin(wizard.rotation.y);
   const lvx = player.vel.x * cy - player.vel.z * sy, lvz = player.vel.x * sy + player.vel.z * cy;
