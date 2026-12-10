@@ -157,6 +157,101 @@ The corruption tier goes to 2.
 
 **Rough hours**: Brambleford returns 1, Lanternfen 2.5, Thimbleton 2.5, Glasswater 2.5, side content 1 to 1.5. About 10.
 
+### Act 3: The Name
+The world is at corruption tier 2, then 3. Mote learns what he did, who he was, and what Whiskers is, and then goes down. About 7 to 9 hours.
+
+**Brambleford at tier 2**: the village clicks softly at night. The board's notes are about the Mote on every page of the register. Ida stops pretending: she knows who he is and is frightened of what that means. Wick starts leaving his lamps lit all day.
+
+**Getting up to the Sky Ruins**: Ansel's memory gave Mote the shape of the seal. Drawn on the statue's plinth, it makes the statue's raised hand open, and the lanterns it has been holding since Lantern Night carry Mote up into the sky. The statue's hand stays open afterwards. Something has stopped being held back.
+
+#### The Sky Ruins (the academy), about 2.5 to 3 hours
+Islands of a broken academy drifting in the clouds, joined by bridges you raise, in wind that pushes you about. Paper everywhere: exam papers, letters, pages torn out of books, all of it slowly being chewed into nest. **Mechanic**: raising bridges between islands, wind currents, and a rune exam that is also a fight.
+
+**Ida comes with you.** She studied here. She's been dreading it.
+
+| Resident | | Voice and part |
+|---|---|---|
+| **The students** | fake | Still in class, forever. Raise their hands to ask you questions with no answers. Their uniforms are papery. |
+| **Prefect Quill** | fake | Hands out detentions to everyone, including the clouds. |
+| **The groundskeeper, Hob Thatcher** | real | Kept the gardens going alone for years. The only one who knows the academy flew away from the ground on purpose. |
+
+**Lost things**: a student's homework (it's Vesper's, top marks, signed by Morwenna); a classroom that isn't on any map; an empty desk with VH carved in it; a food bowl in the headmistress's office with a cat's name painted on it: **Sorrel**.
+
+**What happened here**: Vesper was the best student the academy ever had, and he knew it. Showing off, he tried an **unmaking**: a spell to take the name off a thing. He took the name off a pebble, and the pebble wasn't there any more, and neither was the place it had been. A hole. Something came up through it. Sorrel was in the room. It ate her first, and has worn her place ever since. Headmistress Morwenna Gale sealed the classroom, then tore the whole academy out of the ground and lifted it into the sky to keep the hole away from everyone. The students stayed in class.
+
+**Boss: Morwenna Gale, a paper wasp queen.**
+1. *The Headmistress*: strict, fond, delighted to see her best pupil. She sets him a test: the fight is a rune exam, symbols to draw under pressure, marked out loud.
+2. Her gown unfolds into a paper nest. The students come out of the walls as a swarm.
+3. The queen. Her body is pages. "You were my finest student, Vesper. You were my worst mistake. I kept them all in class so nobody would ever have to learn what you did."
+
+**Memory**: the unmaking, the hole, and Sorrel. An orange cat with one white paw, in a classroom, watching the hole; then something wearing her walking out of it.
+
+After the Sky Ruins the corruption tier goes to **3**.
+
+**Loop hints**: a husk sitting at the VH desk with its hand up. Note to Myself: *I always come here and I always pass the test. -M*
+
+**Creatures**: Inkling (an ink-blot that skitters, common), Tome (a heavy book that snaps shut, heavy), Papermoth (folded-paper moth that casts, caster).
+
+#### The Pale Orchard, about 2 hours
+A white orchard where the blossom never falls, at his grandmother's farm where he and his little sister spent every summer. The day is always the same day: the last day before Vesper left for the academy. **Mechanic**: growth and overgrowth; and the day itself. Leave the orchard and come back and it's morning again, the same morning. Some puzzles are solved by what you change before the day resets, and some by what you don't.
+
+**Wren Hollowmere**, his little sister, is the only one here. She was erased with him. She is the only person in the world who knows that days repeat, because her day does. She asks Mote how many times he's come. She tells him she counts too.
+
+**Sorrel's grave** is here: a little mound Wren made under the biggest tree, with a collar on it. The grave is empty. Wren knows.
+
+**Boss: Wren, a mayfly.** She lives one day and starts again.
+1. *Little Wren*: a game. Tag, then hide and seek, across the orchard, as a fight. She laughs the whole time.
+2. As the light gets later she grows up within the fight: taller, wings, older.
+3. Evening. A grown mayfly, slow and beautiful, with no mouth. "It's always the last day, Vesper. You always go in the morning. Same time tomorrow?"
+
+**Memory**: his whole name, and his family. After this, Mote knows he is Vesper Hollowmere. He doesn't say it out loud.
+
+**Loop hints**: Wren's tally of days carved into the tree. Note to Myself, in a child's handwriting next to his: *we always play tag. you always let me win.*
+
+#### The Hollow Below, about 2 hours plus the ending
+The way down is the cellar tunnel in Ansel's cottage. **Wick comes with you, carrying a lamp.** He has been waiting forty-one times for someone to ask him.
+
+**The descent goes down through old Bramblefords.** Under the village is another village, and under that another: every loop, buried, one layer per year, each a little more wrong than the one above. The statue in each has a different amount of face worn off. Each has a Mote's cottage. Some have a Mote husk asleep in the bed. Forty-one layers, then the seal.
+
+**The seal chamber**: the circle from the memory, drawn on the floor in stone. In the middle, the hole. At the edge, where the cat sat: Whiskers, sitting exactly the same way.
+
+**The seal breaks.** Mote has remembered enough. The circle cracks. Whiskers stands up, and for the first time in the game, it speaks, in Mote's own voice:
+
+> "Hello, Vesper. I've been you for such a long time. Shall we see who's better at it?"
+
+**Final boss: Whiskers, three stages.**
+1. **The cat**: Sorrel's shape, too big, orange with one white paw, moving in ways a cat doesn't. It plays with you.
+2. **The mantis**: Whiskers as you've known it, enormous, folding and unfolding, and talking the whole time in your voice about the village, the tea, the second cup, Bun's laps.
+3. **The Hollow**: the rest of it, coming up through the hole Whiskers has been holding open. Everything you've fought this game has been part of it.
+
+**The choice is a rune.** At the end of stage 3, the Hollow is half out of the hole. You can draw one of two things:
+- **The seal** (the shape Ansel carved): Stay Mote.
+- **The spiral** (the Singularity, the ultimate the player has been drawing all game without knowing): Become Vesper.
+
+Nothing tells you which is which. If you have found all of Sorrel's story, a third shape is possible.
+
+**Rough hours**: Brambleford 0.5, Sky Ruins 2.5 to 3, Pale Orchard 2, the Hollow Below 2, endings 0.5. About 8.
+
+### The endings in detail
+
+**Stay Mote (complicity).** Mote draws the seal. To close it, the seal needs its price again: his name, his shape, his memories, and every memory he gave back to anyone else. Across the world, things un-happen: Maple forgets Ansel's name; the gap comes back into the song; Odette's tags go blank; Fen goes back to fishing in an empty pond, not knowing why. Wick is the only one who watches it happen, and adds a line to his ledger.
+- Before the end, Mote may **write a Note to Myself**: the player types it. It will be found, in their handwriting, under the floorboards in the next game.
+- The last scene is the first scene. Mote wakes. Whiskers is on the end of the bed. "meow." It doesn't bother with "mrow" any more.
+- **New game plus is loop 42.** Wick's first line is "Forty-two." The notes the player wrote are in the world. Everything else is the same, and the player is the only one who knows.
+
+**Become Vesper (loss).** Mote draws the spiral, the full Singularity, at the bottom of the world. It works. The Hollow is destroyed, and everything it was wearing comes apart with it.
+- Climbing back up through the layers, each old Brambleford is empty.
+- In the real one, the fake villagers are gone. Bun dissolves mid-lap, laughing, still running clockwise. Maple's kitchen has two cups and no one. Hettie's dough is still rising.
+- Fen, Ida and Wick are alive, and still half-changed. The Hollow is dead but what it did stays.
+- The world remembers Vesper Hollowmere: the hero who sealed the Hollow, and the student who opened it. Both at once, everywhere.
+- The last scene: a tall old man in a blue coat that fits him, in a crater, in front of a statue that has his face. Wick lights the lamps. Neither of them says anything.
+
+**Give her back (hidden, bittersweet at best).** Requires all of Sorrel's story: the stone cat, the collar from the empty grave, the food bowl, the kitten in a drawing at Rosamund's house, Wren's memory, and the rest. At the bottom, Mote draws Sorrel's name instead of either rune. A name for a name: he gives the Hollow his, and takes hers back.
+- Whiskers comes apart, because it was only ever wearing her place.
+- Sorrel is real again: an orange cat with one white paw, very confused.
+- Vesper stays down there as the seal itself, awake, for good. Nobody is erased; nobody has to forget; nobody comes home.
+- The last scene: the stone cat at the statue's feet is gone. A real orange cat sits there instead, every evening, facing the cellar door, waiting.
+
 ### Length and regions
 Aim: a 20 to 30 hour game, about 2 to 3 hours per region. Each region has its own settlement (with real and fake residents), lost-things quests, three creature species, a terrain mechanic, a Mote husk and a note to himself, and a boss who was someone Vesper knew. Brambleford keeps changing between acts so going home stays worth it. Build one region at a time, complete, rather than roughing out all of them.
 
@@ -220,9 +315,7 @@ Loop hints are spread across the whole world, not just Brambleford. Two running 
 - Ida's old coursework, marked in Mote's handwriting.
 
 ### Endings: a choice, dark either way, for different reasons
-- **Stay Mote (complicity).** Reseal it by forgetting again. To do it he must take back every memory he restored: Maple forgets Ansel's name again, the song gets its gap back. You keep your friends, knowing what most of them are. The last scene is the first scene: Mote wakes, Whiskers curled by the fire. It says "meow". It doesn't bother with "mrow" any more.
-- **Become Vesper (loss).** Remember everything and kill the Hollow at full power. It works, and everything the Hollow was wearing comes apart, including every fake villager; Bun dissolves partway through a lap of the statue. Only Fen, Ida and Wick are left, and killing the Hollow doesn't undo what it did: they stay half-changed for good. The world remembers Vesper Hollowmere now: the hero, and the student who opened the Hollow. A tall, old, real-shaped man in a crater, and the statue finally has his face.
-- **Possible hidden third:** find all of Sorrel's story and give the cat back. Bittersweet at best.
+See *The endings in detail* above.
 
 ## Pillars (chosen)
 
