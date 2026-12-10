@@ -56,6 +56,31 @@ Brambleford is forgetting things. Mote sets out to find what his neighbours have
 
 **Rough hours**: morning 0.5, village and board 2.5, Old Road 1.5, Ember Hollow 2.5, Lantern Night 0.5, activities and side content 1 to 2. About 8.5.
 
+### Length and regions
+Aim: a 20 to 30 hour game, about 2 to 3 hours per region. Each region has its own settlement (with real and fake residents), lost-things quests, three creature species, a terrain mechanic, a Mote husk and a note to himself, and a boss who was someone Vesper knew. Brambleford keeps changing between acts so going home stays worth it. Build one region at a time, complete, rather than roughing out all of them.
+
+| # | Region | Mechanic | Boss: who it was |
+|---|---|---|---|
+| 1 | Brambleford | Gardening, digging | None; lost-things quests teach the systems |
+| 2 | The Old Road | Travel, ambushes | Mini-boss: the cheerful toll-keeper of a bridge to nowhere |
+| 3 | Ember Hollow | Cooling lava | **Tamsin**, his apprentice: a firefly |
+| 4 | Lanternfen (marsh village on stilts) | Lights, fog, wisps | **Rosamund Hollowmere**, his mother, who kept a lantern in the window for years: a lanternfly. Bun's lullaby was hers; the gap is her son's name |
+| 5 | Glasswater | Ice bridges | **Ansel**: a water strider |
+| 6 | Thimbleton (town of tailors and toymakers) | Stitching and raising terrain | **Cassius Penhallow**, his old rival, who tried to sew Vesper's name back into the world: a bagworm in a case of name-tags |
+| 7 | Sky Ruins | Raising bridges between islands | The academy hive and its queen, headmistress **Morwenna Gale** |
+| 8 | The Pale Orchard (Vesper's childhood home) | Growth, overgrowth | **Wren Hollowmere**, his little sister, erased with him and still living the same day in the orchard: a mayfly. Sorrel's grave; the hidden ending starts here |
+| 9 | The Hollow Below | Everything | **Whiskers**, which finally speaks |
+
+Corruption tier: 1 at Lantern Night (end of Act 1), 2 after Glasswater (end of Act 2), 3 after the Sky Ruins.
+
+### The bosses are people Vesper knew
+| Region | Boss | Who it was | What Mote learns |
+|---|---|---|---|
+| Ember Hollow | **Kindle**, a big friendly fire spirit who calls him "Master!"; underneath, a firefly | **Tamsin**, his apprentice, standing too close when he cast the Singularity | The crater the village sits in is where he burned the person who trusted him most |
+| Glasswater | A water strider skating over the ice where a body is frozen, looking up | **Ansel**, who helped build the seal, felt the Hollow getting into him, locked his own door from the inside (the empty cottage) and walked out onto the lake | The second cup of tea was for Ansel |
+| Sky Ruins | The academy as a hive, the headmistress its queen | His school, students and teachers | Vesper didn't find the Hollow, he *opened* it, as a student showing off. His cat **Sorrel** was in the room and was eaten first |
+| The Hollow Below | **Whiskers**: cat, then mantis, then the rest of the Hollow coming up through the hole it has held open | The part of the Hollow small enough to slip through the seal | Everything |
+
 ### Whiskers is silent
 Whiskers never speaks ("mrow", then "meow") until the seal breaks right before the end and its true form is free. Then it talks, in Mote's own voice.
 
