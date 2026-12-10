@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GEO } from './world.js';
 import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic, makeStatue } from './characters.js';
 import { createDialogue, renderPortrait } from './dialogue.js';
+import { createSceneCam } from './scenecam.js';
 import { corruptVillager, corruptCottage, seeded } from './corruption.js';
 
 // Brambleford: the cottages, the statue in the square, the villagers, Whiskers,
@@ -113,6 +114,7 @@ export function createVillage(ctx) {
       const n = npcs[id], old = n.v.group; scene.remove(old);
       n.v = buildNpc(id); n.v.group.position.copy(old.position); n.v.group.rotation.copy(old.rotation); scene.add(n.v.group);
     }
+    tuneVoices();
     if (portraits.mote) makePortraits(); // their portraits change too
   }
 
@@ -136,13 +138,48 @@ export function createVillage(ctx) {
     hettie: { name: 'Hettie', color: '#ffb877' },
     n: { name: '' },
   };
-  const dlg = createDialogue(cast);
+  // voices: Mote a soft pip, Maple a low hum, Bun a squeak, Hettie a warm bup, the narrator a whisper
+  const VOICE = {
+    mote: { f: 620, wave: 'triangle', vol: 0.07 },
+    whiskers: { f: 760, wave: 'sine', vol: 0.06, slide: 0.62, dur: 0.12 },
+    maple: { f: 210, wave: 'sine', vol: 0.11, dur: 0.09 },
+    bun: { f: 980, wave: 'square', vol: 0.04, dur: 0.04 },
+    hettie: { f: 330, wave: 'triangle', vol: 0.09, slide: 0.8 },
+    n: { f: 440, wave: 'sine', vol: 0.035 },
+  };
+  const CPS = { maple: 26, bun: 62, hettie: 42, mote: 40 };
+  const FAKE = ['maple', 'bun', 'hettie'];
+  function tuneVoices() { // the fake villagers' voices go wrong as the world does
+    for (const id in VOICE) cast[id].voice = { ...VOICE[id], creep: FAKE.includes(id) ? tier * 0.3 : 0 };
+    for (const id in CPS) cast[id].cps = CPS[id];
+  }
+  tuneVoices();
+  const dlg = createDialogue(cast, ctx.audio);
+
+  // ---- the scene camera: who and where things are, for the shots
+  const HEAD = { mote: 1.9, whiskers: 1.1, maple: 1.45, bun: 1.05, hettie: 1.6, statue: 4.2 };
+  const PLACES = () => ({ statue: statuePos, stump: new THREE.Vector3(STUMP.x, groundAt(STUMP.x, STUMP.z), STUMP.z), square: statuePos, marble: marble.pos,
+    home: doorSpot(houses.mote, 0), empty: doorSpot(houses.empty, 0) });
+  const motePt = new THREE.Vector3();
+  const sceneCam = createSceneCam((id) => {
+    if (id === 'mote') return { p: motePt.set(player.pos.x, groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
+    if (id === 'whiskers' || id === 'cat') return { p: cat.pos, h: HEAD.whiskers, yaw: cat.group.rotation.y };
+    if (npcs[id]) return { p: npcs[id].pos, h: HEAD[id] || 1.5, yaw: npcs[id].v.group.rotation.y };
+    const pl = PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
+    return null;
+  }, groundAt, (pt) => { // inside a cottage, the statue or a lamp post
+    if (pt.y > groundAt(pt.x, pt.z) + 5.5) return false;
+    for (const c of colliders) {
+      const dx = pt.x - c.x, dz = pt.z - c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
+      if (Math.abs(dx * cs - dz * sn) < c.hw + 0.4 && Math.abs(dx * sn + dz * cs) < c.hd + 0.4) return true;
+    }
+    return false;
+  });
 
   // ---- scripts. `talks` counts visits so lines move on; flags change what people know.
   const L = (who, text, extra) => ({ who, text, ...extra });
   const pick = (id, sets) => { const talks = flags.talks || (flags.talks = {}); const n = talks[id] = (talks[id] || 0) + 1; return sets[Math.min(n, sets.length) - 1]; };
-  const look = (x, z, t = 2.5) => ({ act: () => { camFocus.p.set(x, groundAt(x, z), z); camFocus.h = 0; lookHold = t; } });
-  let lookHold = 0;
+  const look = (x, z) => ({ cam: `look ${x},${z}` });
 
   const bunTalk = () => flags.emberRoad
       ? [L('bun', 'Did you make the stones glow?! Do it again! Do it AGAIN!'), L('mote', "I don't think I can, Bun. I don't think I did it at all.")]
@@ -160,7 +197,7 @@ export function createVillage(ctx) {
       L('mote', "Me neither. I had the strangest dream. There was fire, and a road, and somebody kept shouting a name..."),
       L('mote', "...Oh well! It's gone now."),
       L('whiskers', '...', { slow: true, act: () => { cat.mood = 'nervous'; } }),
-      L('whiskers', 'Mrrp! Mrrp!', { act: () => { cat.mood = 'talk'; camFocus.p.copy(ctx.shard.pos); camFocus.h = 0; lookHold = 3.5; } }),
+      L('whiskers', 'Mrrp! Mrrp!', { act: () => { cat.mood = 'talk'; }, cam: `look ${ctx.shard.pos.x.toFixed(1)},${ctx.shard.pos.z.toFixed(1)}` }),
       L('mote', "Hm? What's that sparkly thing past the square? Was that always there?"),
       L('whiskers', 'Mrow.'),
       L('mote', "Alright, alright, I'll go look. Honestly. Who's the wizard here?", { act: () => { cat.mood = 'idle'; } }),
@@ -268,8 +305,16 @@ export function createVillage(ctx) {
     speakerId = id;
     btn.classList.add('hidden');
     const lines = SCRIPTS[id]();
-    dlg.run(lines, () => { state.mode = 'play'; speakerId = null; lookHold = 0; cat.mood = 'idle'; if (after) after(); ctx.saveGame(); }, (line) => {
+    const partner = npcs[id] || id === 'whiskers' ? id : (['intro', 'afterShard'].includes(id) ? 'whiskers' : id);
+    sceneCam.start(partner);
+    let shot = null;
+    dlg.run(lines, () => { state.mode = 'play'; speakerId = null; sceneCam.stop(); cat.mood = 'idle'; if (after) after(); ctx.saveGame(); }, (line) => {
       const n = npcs[line.who]; if (n) n.v.talk = Math.min(2.5, line.text.length / 30 + 0.4);
+      // the shot: the line's own direction, else frame whoever's speaking with Mote
+      if (line.cam) shot = line.cam;
+      else if (line.who !== 'mote' && line.who !== 'n' && (npcs[line.who] || line.who === 'whiskers')) shot = !shot || shot.startsWith('two') ? `two ${line.who} mote` : `close ${line.who}`;
+      else if (!shot) shot = npcs[partner] || partner === 'whiskers' ? `two ${partner} mote` : PLACES()[partner] ? `look ${partner}` : 'close mote';
+      sceneCam.set(shot);
     });
   }
 
@@ -356,19 +401,13 @@ export function createVillage(ctx) {
       btn.classList.remove('hidden');
     } else btn.classList.add('hidden');
 
-    // camera: frame whoever is talking with Mote
+    // Mote turns to whoever he's talking to
+    if (dlg.active && speakerId) { const sp2 = speakerPos(speakerId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
     dlg.update(dt);
-    if (dlg.active) {
-      if ((lookHold -= dt) <= 0) {
-        const sp2 = speakerPos(speakerId && dlg.speaker === 'mote' ? speakerId : (dlg.speaker === 'n' ? speakerId : dlg.speaker) || speakerId);
-        camFocus.p.set((sp2.x + player.pos.x) / 2, player.pos.y, (sp2.z + player.pos.z) / 2 + 2.2); camFocus.h = 0; // nudged so faces sit above the box
-      }
-      camFocus.hold = 0.3; camFocus.full = true; camFocus.zoom = -3;
-    } else if (camFocus.zoom) { camFocus.full = false; camFocus.zoom = 0; }
   }
 
   return {
-    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, npcs, talk, sceneCam, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     collide: (pos, r) => collideBoxes(colliders, pos, r),
     get near() { return near; },
   };

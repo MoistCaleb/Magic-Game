@@ -348,6 +348,7 @@ function flashSphere(pos, radius, color, dur = 0.3) {
 //  SCREEN JUICE
 // =====================================================================
 // Camera focus: pulls the camera back to keep a big event (the ultimate) in frame with the player.
+const gLook = new THREE.Vector3();
 const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0, full: false };
 const juice = { shake: 0, hitstop: 0, hitstopCd: 0, timeScale: 1, slowmo: 0, fovKick: 0 };
 const flashEl = document.getElementById('flash');
@@ -1445,7 +1446,7 @@ const quests = createQuests({
 const village = createVillage({
   scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard, quests,
   toScreen: (x, y, z) => { const v = tmpV.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
-  stopInput,
+  stopInput, audio,
   heal: () => {
     player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
     P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
@@ -1869,7 +1870,13 @@ function update(dtReal) {
   juice.shake *= Math.exp(-dtReal * 7);
   const s = juice.shake * juice.shake * 0.9;
   camera.position.x += (Math.random() - .5) * s; camera.position.y += (Math.random() - .5) * s; camera.position.z += (Math.random() - .5) * s;
-  camera.lookAt(camTarget.x, camTarget.y + 0.5 + lift, camTarget.z - 1.5);
+  gLook.set(camTarget.x, camTarget.y + 0.5 + lift, camTarget.z - 1.5);
+  if (village.sceneCam.update(dtReal, camera.position, gLook)) {
+    camera.position.copy(village.sceneCam.pos); camera.lookAt(village.sceneCam.look);
+    // a lens right up against Mote would be all hat: hide him for that shot
+    const near = camera.position.distanceTo(tmpV.set(player.pos.x, player.pos.y + 1.6, player.pos.z)) < 2.3;
+    if (near) wizard.visible = false;
+  } else camera.lookAt(gLook);
   juice.fovKick *= Math.exp(-dtReal * 5);
   const fov = 50 + juice.fovKick;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
