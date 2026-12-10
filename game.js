@@ -396,39 +396,108 @@ const player = {
 const wizard = new THREE.Group();
 const staffTip = new THREE.Object3D();
 let orbMat, staffLight, robeMat;
+const ROBE_EMI = new THREE.Color(0x14164a);
+// Chibi wizard: toon-shaded with ink outlines, big head and eyes, floppy hat, scarf and a star wand.
+const W = {}; // rig parts animated each frame
 {
-  robeMat = new THREE.MeshStandardMaterial({ color: 0x2b2a8c, roughness: 0.7, flatShading: true, emissive: 0x000000 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0xd4b25a, roughness: 0.4, metalness: 0.6 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe8c6a6, roughness: 0.8 });
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.9, 8, 1, true), robeMat); robe.position.y = 0.95;
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 6, 16), trim); belt.rotation.x = Math.PI / 2; belt.position.y = 1.15;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), skin); head.position.y = 2.05;
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 8), new THREE.MeshStandardMaterial({ color: 0xeeeeff, roughness: 1 }));
-  beard.position.set(0, 1.72, 0.2); beard.rotation.x = Math.PI + 0.25;
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.06, 16), robeMat); brim.position.y = 2.25;
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 10), robeMat); hat.position.set(0, 2.9, -0.08); hat.rotation.x = -0.25;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.1, 16), trim); band.position.y = 2.33;
-  const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 3, 6) });
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), eyeM); e.position.set(0.11 * s, 2.1, 0.28); wizard.add(e); }
+  const grad = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
+  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+  const toon = (color, emi = 0.22) => { const c = new THREE.Color(color); return new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c.clone().multiplyScalar(emi) }); };
+  const basic = (color, extra) => new THREE.MeshBasicMaterial({ color, ...extra });
+  // Ink outline: back faces pushed out along their normals.
+  const inkMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x1a0f2e) } }, side: THREE.BackSide,
+    vertexShader: 'uniform float uW; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.035, 1.0); }',
+    fragmentShader: 'uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }',
+  });
+  const ink = (m) => { const o = new THREE.Mesh(m.geometry, inkMat); m.add(o); return m; };
+  const mesh = (geo, mat, x = 0, y = 0, z = 0, outline = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return outline ? ink(m) : m; };
+
+  robeMat = toon(0x4f55e0, 0); robeMat.emissive.copy(ROBE_EMI);
+  const gold = toon(0xffc94d, 0.25), skin = toon(0xffd6c2, 0.2), hair = toon(0xf7b8dc, 0.2);
+  const scarfM = toon(0xff6f86, 0.25), boot = toon(0x6b3f2a, 0.2), wood = toon(0x9a6436, 0.2);
+  const rig = W.rig = new THREE.Group(); wizard.add(rig);
+
+  // body: a little bell-shaped robe
+  const bodyPts = [[0.001, 0], [0.5, 0.02], [0.56, 0.1], [0.52, 0.3], [0.42, 0.6], [0.3, 0.88], [0.001, 0.94]].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = W.body = mesh(new THREE.LatheGeometry(bodyPts, 20), robeMat); rig.add(body);
+  body.add(mesh(new THREE.TorusGeometry(0.53, 0.045, 6, 24), gold, 0, 0.07, 0, false)).children.at(-1).rotation.x = Math.PI / 2;
+  const button = mesh(new THREE.SphereGeometry(0.06, 8, 6), gold, 0, 0.5, 0.47, false); body.add(button);
+  // feet
+  W.feet = [-1, 1].map((s) => { const f = mesh(new THREE.SphereGeometry(0.15, 10, 8), boot, 0.19 * s, 0.07, 0.08); f.scale.set(1, 0.6, 1.35); rig.add(f); return f; });
+  // mitten hands
+  W.hands = [-1, 1].map((s) => { const h = mesh(new THREE.SphereGeometry(0.12, 10, 8), skin, 0.46 * s, 0.5, 0.12); rig.add(h); return h; });
+  // scarf with a fluttering tail
+  const scarf = mesh(new THREE.TorusGeometry(0.29, 0.09, 8, 20), scarfM, 0, 0.9, 0); scarf.rotation.x = Math.PI / 2; rig.add(scarf);
+  const tail = W.scarfTail = new THREE.Group(); tail.position.set(0.12, 0.88, -0.25); rig.add(tail);
+  const tailM = mesh(new THREE.CapsuleGeometry(0.07, 0.32, 4, 8), scarfM, 0, -0.2, 0); tailM.scale.z = 0.5; tail.add(tailM);
+
+  // head
+  const head = W.head = new THREE.Group(); head.position.y = 1.36; rig.add(head);
+  const skull = mesh(new THREE.SphereGeometry(0.56, 24, 18), skin); skull.scale.set(1, 0.93, 0.96); head.add(skull);
+  // hair: fluffy bangs and side locks
+  for (let i = -2; i <= 2; i++) {
+    const b = mesh(new THREE.SphereGeometry(0.17 - Math.abs(i) * 0.012, 10, 8), hair, i * 0.17, 0.3 - Math.abs(i) * 0.04, 0.4 - Math.abs(i) * 0.05); b.scale.set(1, 0.85, 0.8); head.add(b);
+  }
+  for (const s of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.17, 10, 8), hair, 0.5 * s, -0.05, 0.08); l.scale.set(0.7, 1.45, 0.85); head.add(l); }
+  const back = mesh(new THREE.SphereGeometry(0.55, 16, 12), hair, 0, 0.05, -0.12); back.scale.set(1.02, 0.95, 0.9); head.add(back);
+  // big glossy eyes (open) + "^ ^" / "> <" arcs for expressions
+  const eyeDark = basic(0x241640), iris = basic(new THREE.Color(0.55, 0.7, 2.2)), shine = basic(0xffffff);
+  const arcGeo = new THREE.TorusGeometry(0.075, 0.02, 6, 14, Math.PI);
+  W.eyes = []; W.arcs = [];
+  for (const s of [-1, 1]) {
+    const eg = new THREE.Group(); eg.position.set(0.21 * s, -0.03, 0.5); eg.rotation.y = 0.38 * s; head.add(eg);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), eyeDark); ball.scale.set(0.82, 1.22, 0.35); eg.add(ball);
+    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 8), iris); ir.scale.set(0.9, 0.85, 0.3); ir.position.set(0, -0.045, 0.02); eg.add(ir);
+    const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), shine); h1.position.set(0.03 * s, 0.05, 0.035); eg.add(h1);
+    const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), shine); h2.position.set(-0.028 * s, -0.035, 0.035); eg.add(h2);
+    W.eyes.push(eg);
+    const arc = new THREE.Mesh(arcGeo, eyeDark); arc.position.copy(eg.position); arc.position.z += 0.02; arc.rotation.y = eg.rotation.y; arc.visible = false; head.add(arc); W.arcs.push(arc);
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 6), basic(0xff7fa8, { transparent: true, opacity: 0.6, depthWrite: false }));
+    blush.position.set(0.33 * s, -0.17, 0.42); blush.rotation.y = 0.65 * s; blush.scale.set(1, 0.55, 0.2); head.add(blush);
+  }
+  const mouth = W.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 12, Math.PI), eyeDark);
+  mouth.position.set(0, -0.2, 0.52); mouth.rotation.z = Math.PI; head.add(mouth);
+  const mouthO = W.mouthO = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), eyeDark); mouthO.scale.set(1, 1.2, 0.4);
+  mouthO.position.set(0, -0.21, 0.51); mouthO.visible = false; head.add(mouthO);
+
+  // oversized floppy hat: brim + three bending segments with a star charm at the tip
+  const hat = W.hat = new THREE.Group(); hat.position.set(0, 0.36, -0.1); hat.rotation.x = -0.32; head.add(hat);
+  const brim = mesh(new THREE.SphereGeometry(1, 28, 10), robeMat); brim.scale.set(0.76, 0.07, 0.76); hat.add(brim);
+  const band = mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.14, 20, 1, true), gold, 0, 0.1, 0, false); hat.add(band);
+  const segs = [[0.48, 0.3, 0.55], [0.3, 0.17, 0.45], [0.17, 0.02, 0.42]];
+  let parent = hat, y0 = 0.05; W.hatJoints = [];
+  for (const [r0, r1, h] of segs) {
+    const j = new THREE.Group(); j.position.y = y0; parent.add(j); W.hatJoints.push(j);
+    j.add(mesh(new THREE.CylinderGeometry(r1, r0, h, 18, 2, true), robeMat, 0, h / 2, 0));
+    parent = j; y0 = h;
+  }
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 2 }); starGeo.center();
+  const charm = W.charm = new THREE.Mesh(starGeo, basic(new THREE.Color(3, 2.4, 0.8))); charm.scale.setScalar(0.1); charm.position.y = 0.47; parent.add(charm);
+
+  // star wand-staff (staff tip = spell origin)
   const staff = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.9 }));
-  shaft.position.y = 1.3;
+  staff.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.95, 8), wood, 0, 0.98, 0));
+  const moonRing = mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20, Math.PI * 1.5), gold, 0, 2.1, 0, false); moonRing.rotation.z = Math.PI * 0.75; staff.add(moonRing);
   orbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 3.5, 8) });
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), orbMat); orb.position.y = 2.75;
-  const prongs = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 6, 12, Math.PI * 1.4), trim); prongs.position.y = 2.72; prongs.rotation.z = Math.PI * 0.8;
-  staffTip.position.y = 2.75;
+  const star = W.staffStar = new THREE.Mesh(starGeo, orbMat); star.scale.setScalar(0.16); star.position.y = 2.1; staff.add(star);
+  staffTip.position.y = 2.1;
+  staff.add(staffTip);
+  staff.position.set(0.48, 0, 0.16);
+  rig.add(staff);
+  wizard.userData.staff = staff;
   // The staff light lives in the scene, not under the wizard: hiding the wizard (hit flicker, death)
   // would otherwise drop it from the light count and force every lit shader to recompile.
   staffLight = new THREE.PointLight(0x6fb3ff, 8, 9, 2); scene.add(staffLight);
-  staff.add(shaft, orb, prongs, staffTip);
-  staff.position.set(0.62, 0, 0.15);
-  wizard.userData.staff = staff;
-  wizard.add(robe, belt, head, beard, brim, hat, band, staff);
+  wizard.scale.setScalar(1.3);
   scene.add(wizard);
   // Glowing ground sigil under the wizard
   const sig = new THREE.Mesh(ringGeo, addMat(new THREE.Color(0.6, 0.9, 3), 0.6));
-  sig.rotation.x = -Math.PI / 2; sig.position.y = 0.04; sig.scale.setScalar(1.1);
+  sig.rotation.x = -Math.PI / 2; sig.position.y = 0.04; sig.scale.setScalar(1.0);
   wizard.add(sig); wizard.userData.sigil = sig;
+  W.blinkT = 2; W.happy = 0; W.hatV = new THREE.Vector2(); W.hatX = new THREE.Vector2(); W.step = 0;
 }
 function tipWorld() { return staffTip.getWorldPosition(new THREE.Vector3()); }
 
@@ -1278,7 +1347,7 @@ function resize() {
   renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr);
   renderer.setSize(w, h, false); composer.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  camDist = w / h < 1 ? 25 : 19;
+  camDist = w / h < 1 ? 22 : 16;
   overlay.width = w * Math.min(devicePixelRatio, 1.5); overlay.height = h * Math.min(devicePixelRatio, 1.5); overlayClean = false;
   octx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
   P.mat.uniforms.uScale.value = (h * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
@@ -1328,21 +1397,60 @@ function update(dtReal) {
 
   // wizard animation
   wizard.position.copy(player.pos);
-  const moving = player.vel.length() / 7.5;
-  wizard.position.y = player.pos.y + Math.abs(Math.sin(time * 10)) * 0.12 * moving;
+  const moving = Math.min(1, player.vel.length() / 7.5);
+  W.step += dt * 13 * moving;
+  const hop = Math.abs(Math.sin(W.step)) * moving;
+  wizard.position.y = player.pos.y + hop * 0.16;
   let dRot = player.facing - wizard.rotation.y;
   dRot = Math.atan2(Math.sin(dRot), Math.cos(dRot));
   wizard.rotation.y += dRot * Math.min(1, dt * 14);
-  wizard.rotation.z = -player.vel.x * 0.012; wizard.rotation.x = player.vel.z * 0.012;
-  const staff = wizard.userData.staff;
+  wizard.rotation.z = -player.vel.x * 0.01; wizard.rotation.x = player.vel.z * 0.01;
   const ca = Math.max(0, player.castAnim) / 0.35;
+  // squash & stretch: breathe when idle, squish on landing, stretch on cast
+  const land = (1 - hop) * moving, breathe = Math.sin(time * 2.6) * 0.025 * (1 - moving);
+  const sq = breathe - land * 0.09 + hop * 0.05 + Math.min(1, ca) * 0.08;
+  W.rig.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+  W.head.position.y = 1.36 + Math.sin(time * 2.6 - 0.6) * 0.02 * (1 - moving);
+  W.head.rotation.z = Math.sin(W.step * 0.5) * 0.06 * moving;
+  // little steps
+  W.feet[0].position.z = 0.08 + Math.sin(W.step) * 0.16 * moving; W.feet[1].position.z = 0.08 - Math.sin(W.step) * 0.16 * moving;
+  W.feet[0].position.y = 0.07 + Math.max(0, Math.sin(W.step)) * 0.08 * moving; W.feet[1].position.y = 0.07 + Math.max(0, -Math.sin(W.step)) * 0.08 * moving;
+  W.hands[0].position.z = 0.12 - Math.sin(W.step) * 0.1 * moving;
+  W.hands[0].position.y = 0.5 + ca * 0.2;
+  // floppy hat + scarf: a spring that lags behind the body's motion
+  const cy = Math.cos(wizard.rotation.y), sy = Math.sin(wizard.rotation.y);
+  const lvx = player.vel.x * cy - player.vel.z * sy, lvz = player.vel.x * sy + player.vel.z * cy;
+  const tx = -lvz * 0.05 - hop * 0.15, tz = lvx * 0.05;
+  W.hatV.x += ((tx - W.hatX.x) * 70 - W.hatV.x * 7) * dt; W.hatV.y += ((tz - W.hatX.y) * 70 - W.hatV.y * 7) * dt;
+  W.hatX.x += W.hatV.x * dt; W.hatX.y += W.hatV.y * dt;
+  W.hatJoints.forEach((j, i) => {
+    j.rotation.x = -0.12 - i * 0.28 + W.hatX.x * (0.6 + i * 0.5) + Math.sin(time * 2 + i) * 0.03;
+    j.rotation.z = W.hatX.y * (0.6 + i * 0.5) + Math.sin(time * 1.7 + i) * 0.03;
+  });
+  W.charm.rotation.y += dt * 2;
+  W.scarfTail.rotation.x = -0.25 - lvz * 0.06 + Math.sin(time * 6) * 0.08 * (0.3 + moving);
+  W.scarfTail.rotation.z = lvx * 0.05;
+  W.staffStar.rotation.y += dt * (1.5 + ca * 12);
+  // face: blink, happy ^ ^ after a wave, > < when hurt, "o" mouth when casting
+  W.blinkT -= dt; W.happy -= dt;
+  if (W.blinkT < -0.12) W.blinkT = 1.8 + Math.random() * 3;
+  const blink = W.blinkT < 0 ? 0.1 : 1;
+  const hurt = player.flash > 0 || player.dead, happy = W.happy > 0 && !hurt;
+  for (let i = 0; i < 2; i++) {
+    W.eyes[i].visible = !hurt && !happy; W.eyes[i].scale.y = blink;
+    W.arcs[i].visible = hurt || happy;
+    W.arcs[i].rotation.z = hurt ? (i ? Math.PI / 2 : -Math.PI / 2) : 0;
+  }
+  W.mouthO.visible = ca > 0.05 || hurt; W.mouth.visible = !W.mouthO.visible;
+  const staff = wizard.userData.staff;
   staff.rotation.x = -ca * 0.9 + Math.sin(time * 2) * 0.05;
-  staff.position.z = 0.15 + ca * 0.4;
-  robeMat.emissive.setRGB(player.flash > 0 ? 1.5 : 0, 0, 0);
+  staff.position.z = 0.16 + ca * 0.4;
+  staff.position.y = ca * 0.2 + hop * 0.03;
+  if (player.flash > 0) robeMat.emissive.setRGB(1.5, 0, 0); else robeMat.emissive.copy(ROBE_EMI);
   wizard.visible = !player.dead && !(player.iframes > 0 && Math.sin(time * 60) > 0.3);
   orbMat.color.lerp(ORB_IDLE, Math.min(1, dt * 3));
   staffLight.intensity += ((player.dead ? 0 : 8 + Math.sin(time * 5) * 2) - staffLight.intensity) * Math.min(1, dt * 4);
-  staffTip.getWorldPosition(staffLight.position);
+  staffTip.getWorldPosition(staffLight.position); staffLight.position.y += 1.3; // above the tip so it lights the ground, not the face
   wizard.userData.sigil.rotation.z += dt;
   // ambient sparkle around the staff
   if (Math.random() < 0.5 && !player.dead) { const t = tipWorld(); P.spawn(t.x + (Math.random() - .5) * .4, t.y, t.z + (Math.random() - .5) * .4, 0, 0.8, 0, 0.8, 1.4, 4, 0.2, 0.6, { drag: 1 }); }
@@ -1353,7 +1461,7 @@ function update(dtReal) {
       state.spawnT -= dt;
       if (state.spawnT <= 0) { spawnPortal(state.queue.shift()); state.spawnT = Math.max(0.35, 1.25 - state.wave * 0.08); }
     } else if (!enemies.length && !portals.length) {
-      if (state.betweenT <= 0) { state.betweenT = 2.5; banner(`WAVE ${state.wave} CLEARED<small>+25 HEALTH</small>`, 2); player.hp = Math.min(player.maxHp, player.hp + 25); }
+      if (state.betweenT <= 0) { state.betweenT = 2.5; banner(`WAVE ${state.wave} CLEARED<small>+25 HEALTH</small>`, 2); W.happy = 2.2; player.hp = Math.min(player.maxHp, player.hp + 25); }
       state.betweenT -= dt;
       if (state.betweenT <= 0) startWave(state.wave + 1);
     }
@@ -1669,4 +1777,4 @@ camTarget.set(0, 0, 0);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
