@@ -109,7 +109,7 @@ A patchwork town: houses stitched from fabric, cobbles made of buttons, toys tha
 
 **Memory**: the rivalry and the friendship, and his real height. Mote is the wrong size.
 
-**Loop hints**: a husk with a name-tag sewn in: *MOTE (41)*. Note to Myself: *Cassius measured me again. I'm smaller than last year. -M* (each loop he comes back a little smaller).
+**Loop hints**: a husk with a name-tag sewn in: *MOTE (41)*. Note to Myself: *Cassius measured me again. He always cries when he gets to the coat. -M*
 
 **Creatures**: Spoolie (a walking spool of thread, common), Ragbear (a patched teddy bear, heavy), Marionette (a puppet that casts from its strings, caster).
 
