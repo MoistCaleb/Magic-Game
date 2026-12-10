@@ -26,7 +26,7 @@
   #mp > i { background: linear-gradient(90deg, #5a4bff, #39d0ff); box-shadow: 0 0 12px #39d0ff; }
   #stats { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); text-align: right; font-weight: 800; letter-spacing: .06em; text-shadow: 0 0 10px #8a5bff; }
   #stats .w { font-size: 13px; opacity: .75; }
-  #stats .s { font-size: 22px; }
+  #stats .s { display: none; }
   #combo { font-size: 18px; color: #ffd36b; text-shadow: 0 0 12px #ff8a00; opacity: 0; transition: opacity .2s; }
   #legend { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }
   .sp { isolation: isolate; width: 50px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .05em; opacity: .85; padding: 5px 2px 4px; border-radius: 10px; background: rgba(20,10,40,.45); border: 1px solid rgba(255,255,255,.1); transition: opacity .15s, filter .15s; }
@@ -54,6 +54,7 @@
   @media (max-width: 480px) { .screen .grid { grid-template-columns: repeat(3, 1fr); } }
   .screen .grid .sp { width: 64px; font-size: 10px; opacity: 1; }
   .screen .grid .sp svg { width: 34px; height: 34px; }
+  .newgame { margin-top: 14px; font-size: 12px; letter-spacing: .2em; opacity: .55; text-decoration: underline; padding: 8px 14px; }
   .go { margin-top: 18px; font-weight: 900; letter-spacing: .3em; font-size: 18px; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   .hidden { display: none !important; }
@@ -74,7 +75,7 @@
     <div class="bar" id="hp"><i></i></div>
     <div class="bar" id="mp"><i></i></div>
   </div>
-  <div id="stats"><div class="w" id="wave">WAVE 1</div><div class="s" id="score">0</div><div id="combo"></div></div>
+  <div id="stats"><div class="w" id="wave">BRAMBLEFORD CRATER</div><div class="s" id="score">0</div><div id="combo"></div></div>
   <div id="banner"></div>
   <div id="castname"></div>
   <div id="movehint">◀ MOVE</div>
@@ -86,13 +87,15 @@
   <p>Hold the <b>left side</b> to move. <b>Draw runes</b> anywhere else to cast.</p>
   <div class="grid" id="startLegend"></div>
   <p style="font-size:13px">A swiped line fires a bolt to where your finger stops. Stronger spells take harder runes. Deal damage to charge your ultimate, then draw a spiral.</p>
-  <div class="go">TAP TO BEGIN</div>
+  <p style="font-size:13px;opacity:.65"><i>You've lived in Brambleford as long as you can remember. Which isn't very long, now that you think about it.</i></p>
+  <div class="go" id="goText">TAP TO BEGIN</div>
+  <div class="newgame hidden" id="newGame">start over</div>
 </div>
 
 <div class="screen hidden" id="over">
   <h1>FALLEN</h1>
   <p id="overStats"></p>
-  <div class="go">TAP TO RISE AGAIN</div>
+  <div class="go">TAP TO WAKE</div>
 </div>
 
 <script type="module" src="./game.js"></script>

@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { CHUNK, baseGround, fbm, rand, GEO } from './world.js';
+
+// World props: trees, rocks, bushes, flowers, and the scorched things of Ember
+// Hollow. Each kind is one InstancedMesh; only props in loaded chunks that are
+// on remembered land are drawn. Explosions knock trees down to stumps and break
+// rocks. Placement is seeded per chunk, so the world is the same every visit and
+// only the list of destroyed props needs saving.
+
+// Merge simple parts into one geometry with vertex colours.
+function merge(parts) {
+  const geos = parts.map(({ geo, color, m }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (m) g.applyMatrix4(m);
+    const n = g.attributes.position.count, c = new Float32Array(n * 3), col = new THREE.Color(color);
+    for (let i = 0; i < n; i++) col.toArray(c, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  });
+  const total = geos.reduce((s, g) => s + g.attributes.position.count, 0);
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
+  let o = 0;
+  for (const g of geos) {
+    g.computeVertexNormals();
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+const M = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(sx, sy, sz));
+
+const KINDS = {
+  tree: { cap: 700, r: 0.45, blocks: true, breakTo: 'stump', geo: () => merge([
+    { geo: new THREE.CylinderGeometry(0.16, 0.26, 1.7, 6), color: 0x8a5a3a, m: M(0, 0.85) },
+    { geo: new THREE.IcosahedronGeometry(1.15, 0), color: 0x6fbf5a, m: M(0, 2.4) },
+    { geo: new THREE.IcosahedronGeometry(0.8, 0), color: 0x84cf62, m: M(0.55, 2.95, 0.2) },
+    { geo: new THREE.IcosahedronGeometry(0.75, 0), color: 0x5aa851, m: M(-0.5, 2.8, -0.35) }]) },
+  pine: { cap: 500, r: 0.4, blocks: true, breakTo: 'stump', geo: () => merge([
+    { geo: new THREE.CylinderGeometry(0.14, 0.22, 1.2, 6), color: 0x7a4e34, m: M(0, 0.6) },
+    { geo: new THREE.ConeGeometry(1.2, 1.6, 7), color: 0x3f8f6a, m: M(0, 1.7) },
+    { geo: new THREE.ConeGeometry(0.95, 1.4, 7), color: 0x4aa078, m: M(0, 2.5) },
+    { geo: new THREE.ConeGeometry(0.65, 1.2, 7), color: 0x58b386, m: M(0, 3.25) }]) },
+  rock: { cap: 400, r: 0.75, blocks: true, breakTo: null, geo: () => merge([
+    { geo: new THREE.DodecahedronGeometry(0.8, 0), color: 0x9a92b0, m: M(0, 0.35, 0, 1, 0.7, 1) },
+    { geo: new THREE.DodecahedronGeometry(0.45, 0), color: 0xaaa2c0, m: M(0.6, 0.2, 0.3) }]) },
+  bush: { cap: 600, r: 0, blocks: false, breakTo: null, geo: () => merge([
+    { geo: new THREE.IcosahedronGeometry(0.55, 0), color: 0x5fae55, m: M(0, 0.35) },
+    { geo: new THREE.IcosahedronGeometry(0.42, 0), color: 0x72c062, m: M(0.45, 0.3, 0.15) },
+    { geo: new THREE.IcosahedronGeometry(0.4, 0), color: 0x55a04c, m: M(-0.4, 0.28, -0.2) }]) },
+  flowers: { cap: 900, r: 0, blocks: false, breakTo: null, geo: () => {
+    const parts = [{ geo: new THREE.IcosahedronGeometry(0.28, 0), color: 0x67b85a, m: M(0, 0.05, 0, 1.6, 0.5, 1.6) }];
+    const cols = [0xff9ec7, 0xfff08a, 0xffffff, 0xc7a8ff, 0xff9ec7, 0xfff08a];
+    cols.forEach((c, i) => { const a = i / cols.length * Math.PI * 2; parts.push({ geo: new THREE.IcosahedronGeometry(0.11, 0), color: c, m: M(Math.cos(a) * 0.42, 0.28 + (i % 2) * 0.08, Math.sin(a) * 0.42) }); });
+    return merge(parts);
+  } },
+  stump: { cap: 500, r: 0.3, blocks: true, breakTo: null, geo: () => merge([
+    { geo: new THREE.CylinderGeometry(0.2, 0.3, 0.5, 6), color: 0x3a2a24, m: M(0, 0.25) },
+    { geo: new THREE.CylinderGeometry(0.06, 0.1, 0.6, 4), color: 0x2a1e1a, m: M(0.1, 0.6, 0, 1, 1, 1, 0, 0.4) }]) },
+  deadtree: { cap: 300, r: 0.35, blocks: true, breakTo: 'stump', geo: () => merge([
+    { geo: new THREE.CylinderGeometry(0.12, 0.26, 2.6, 5), color: 0x2e2226, m: M(0, 1.3) },
+    { geo: new THREE.CylinderGeometry(0.05, 0.1, 1.3, 4), color: 0x2e2226, m: M(0.4, 2.1, 0, 1, 1, 1, 0, -0.9) },
+    { geo: new THREE.CylinderGeometry(0.04, 0.08, 1.0, 4), color: 0x2e2226, m: M(-0.35, 1.7, 0.1, 1, 1, 1, 0, 1.0) }]) },
+  ashrock: { cap: 300, r: 0.7, blocks: true, breakTo: null, geo: () => merge([
+    { geo: new THREE.DodecahedronGeometry(0.85, 0), color: 0x3c3036, m: M(0, 0.4, 0, 1, 0.8, 1) },
+    { geo: new THREE.DodecahedronGeometry(0.4, 0), color: 0x4a3a40, m: M(-0.6, 0.2, 0.2) }]) },
+  crystal: { cap: 200, r: 0, blocks: false, breakTo: null, glow: true, geo: () => merge([
+    { geo: new THREE.OctahedronGeometry(0.35, 0), color: 0xffffff, m: M(0, 0.6, 0, 1, 2.2, 1) },
+    { geo: new THREE.OctahedronGeometry(0.22, 0), color: 0xffffff, m: M(0.3, 0.35, 0.1, 1, 1.8, 1, 0, -0.5) },
+    { geo: new THREE.OctahedronGeometry(0.2, 0), color: 0xffffff, m: M(-0.25, 0.3, -0.15, 1, 1.6, 1, 0, 0.6) }]) },
+};
+
+export function createProps(scene, world, toonGradient) {
+  const meshes = {};
+  for (const [k, K] of Object.entries(KINDS)) {
+    const mat = K.glow
+      ? new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.1, 0.3), vertexColors: true })
+      : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient, emissive: 0x1a1426 });
+    const m = new THREE.InstancedMesh(K.geo(), mat, K.cap);
+    m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(m); meshes[k] = m;
+  }
+  const byChunk = new Map();       // chunk key -> props
+  const destroyed = new Set();     // prop ids
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), e = new THREE.Euler();
+
+  function generate(cx, cz) {
+    const key = `${cx},${cz}`;
+    if (byChunk.has(key)) return byChunk.get(key);
+    const r = rand((cx * 73856093) ^ (cz * 19349663) ^ 0x5bd1e995), list = [];
+    for (let i = 0; i < 90; i++) {
+      const x = cx * CHUNK + r() * CHUNK, z = cz * CHUNK + r() * CHUNK, b = baseGround(x, z), roll = r(), rot = r() * Math.PI * 2, s = 0.8 + r() * 0.5;
+      if (b.road > 0.08) continue;
+      if (Math.hypot(x - GEO.home.x, z - GEO.home.z) < 9) continue; // leave room for the cottage
+      let kind = null;
+      if (b.ember > 0.5) kind = roll < 0.12 ? 'deadtree' : roll < 0.24 ? 'ashrock' : roll < 0.32 ? 'crystal' : null;
+      else {
+        const forest = fbm(x * 0.018 + 4, z * 0.018 - 9, 3);
+        if (forest > 0.12) kind = roll < 0.42 ? 'tree' : roll < 0.7 ? 'pine' : roll < 0.8 ? 'bush' : null;
+        else kind = roll < 0.05 ? 'tree' : roll < 0.09 ? 'rock' : roll < 0.2 ? 'bush' : roll < 0.42 ? 'flowers' : null;
+      }
+      if (!kind) continue;
+      list.push({ id: `${key},${i}`, kind, x, z, rot, s, y: 0, idx: -1, tint: 0.85 + r() * 0.3 });
+    }
+    byChunk.set(key, list);
+    return list;
+  }
+
+  let active = [];
+  function rebuild() {
+    for (const m of Object.values(meshes)) m.count = 0;
+    active = [];
+    for (const c of world.loadedChunks()) for (const p of generate(c.cx, c.cz)) {
+      if (world.knownAt(p.x, p.z) < 0.55) { p.idx = -1; continue; }
+      const kind = destroyed.has(p.id) ? KINDS[p.kind].breakTo : p.kind;
+      if (!kind) { p.idx = -1; continue; }
+      p.cur = kind;
+      const m = meshes[kind]; if (m.count >= KINDS[kind].cap) continue;
+      p.idx = m.count++;
+      place(p); active.push(p);
+      m.setColorAt(p.idx, v.setScalar(p.tint));
+    }
+    for (const m of Object.values(meshes)) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  function place(p) {
+    p.y = world.heightAt(p.x, p.z);
+    m4.compose(v.set(p.x, p.y - 0.05, p.z), q.setFromEuler(e.set(0, p.rot, 0)), sc.setScalar(p.s));
+    meshes[p.cur].setMatrixAt(p.idx, m4);
+  }
+
+  return {
+    meshes,
+    rebuild,
+    // ground moved: re-seat props near (x, z)
+    settle(x, z, r) {
+      let any = false;
+      for (const p of active) if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r) { place(p); any = true; meshes[p.cur].instanceMatrix.needsUpdate = true; }
+      return any;
+    },
+    // explosion: knock down/break props within r; returns what broke (for effects)
+    blast(x, z, r) {
+      const broke = [];
+      for (const p of active) {
+        if (p.cur === 'stump' || destroyed.has(p.id)) continue;
+        if (Math.hypot(p.x - x, p.z - z) < r) { destroyed.add(p.id); broke.push(p); }
+      }
+      if (broke.length) rebuild();
+      return broke;
+    },
+    // push a circle (the player) out of solid props
+    collide(pos, rad) {
+      for (const p of active) {
+        const K = KINDS[p.cur]; if (!K.blocks) continue;
+        const dx = pos.x - p.x, dz = pos.z - p.z, rr = K.r * p.s + rad;
+        if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < rr && d > 1e-4) { pos.x = p.x + dx / d * rr; pos.z = p.z + dz / d * rr; }
+      }
+    },
+    serialize: () => [...destroyed],
+    restore(list) { for (const id of list || []) destroyed.add(id); rebuild(); },
+  };
+}

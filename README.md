@@ -21,13 +21,22 @@ Open `index.html` through any static web server, for example `npx serve .`, then
 
 Mana regenerates at 13 per second. Stronger spells use harder runes: line, V, circle, Z, star, then spiral.
 
-## Destructible terrain
+## The world
 
-The arena is a heightfield that every spell changes. Bolts chip it, lightning scars it, fireballs and meteors blow out craters, and the Singularity tears a pit about 5 m deep. Fresh craters fill with lava that cools over time and burns enemies standing in it (not you). Frost Nova quenches lava and frosts the ground. Explosions burn away the rune paint. The terrain is a heightfield, so there are no tunnels or overhangs. That keeps it fast on phones.
+One open world, no rounds. You start in Brambleford, a village at the bottom of an ancient crater. Monsters wander the land and come for you when you get close. Heal by staying out of fights for a few seconds. If you fall, you wake up back home.
+
+The world has forgotten places along with the wizard. Land he doesn't remember sinks into a sea of mist that you can't walk into. Finding a memory brings a road back out of the mist. The first one is a glowing shard in the crater, which reveals the old road east to **Ember Hollow**.
+
+Every spell changes the ground. Bolts chip it, lightning scars it, fireballs and meteors blow out craters and knock trees down to stumps, and the Singularity tears a pit about 5 m deep. Fresh craters fill with lava that cools over time and burns enemies standing in it (not you). Frost Nova quenches lava and frosts the ground. The ground is a heightfield, so there are no tunnels or overhangs. That keeps it fast on phones.
+
+The game saves to the browser every 10 seconds and when you leave: where you are, story progress, every crater and every broken tree.
+
+See `DESIGN.md` for the story and the plan.
 
 ## Code
 
-- `game.js`: rendering (Three.js with bloom), spells and effects, enemies, waves, input and HUD
-- `terrain.js`: destructible heightfield (craters, lava heat, scorch and frost; only rows that change are re-uploaded)
+- `game.js`: rendering (Three.js with bloom), the wizard, spells and effects, roaming enemies, regions, the memory shard and road reveal, saving, input and HUD
+- `world.js`: the open world. Terrain chunks that load around the camera, geography (crater, road, Ember Hollow), craters and lava, the mist mask, and saving terrain damage
+- `props.js`: trees, rocks, flowers and Ember Hollow's dead trees and crystals; instanced, seeded per chunk, destructible
 - `recognizer.js`: rune recognition (a variant of the $1 unistroke recognizer)
 - `lib/three/`: Three.js r170, vendored so the game works offline

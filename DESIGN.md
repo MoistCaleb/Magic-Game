@@ -70,7 +70,7 @@ Technique: one base model per family plus procedural mutation layers (extra eyes
 
 The wave arena is replaced by open-world combat; its spells, effects and terrain carry over.
 
-1. **Foundations:** an open world from streamed terrain chunks (with damage saved per chunk), roaming enemies in place of waves, saving to local storage, dialogue boxes with portraits, interact prompts, NPCs, and the mist edge with roads that appear.
+1. **Foundations** (done: open world, roaming enemies, mist edge and road reveal, saving; dialogue, NPCs and interact prompts still to do): an open world from streamed terrain chunks (with damage saved per chunk), roaming enemies in place of waves, saving to local storage, dialogue boxes with portraits, interact prompts, NPCs, and the mist edge with roads that appear.
 2. **Brambleford + the familiar:** walk around the village, talk to people, the first quest, the tutorial runes (line, V). The familiar follows and talks.
 3. **Ember Hollow slice:** the road appears, learn a new earth rune (raise ground), a lava puzzle, dig up the first mural (memory fragment #1), the first three-phase boss.
 4. **Cosy loops:** brewing minigame, hats.

@@ -4,12 +4,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { recognize } from './recognizer.js';
-import { Terrain } from './terrain.js';
+import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
+import { createProps } from './props.js';
 
 // =====================================================================
 //  CONFIG
 // =====================================================================
-const ARENA_R = 26;
 const iconPath = pts => 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L');
 const STAR_ICON = iconPath(Array.from({ length: 6 }, (_, k) => { const a = -Math.PI / 2 + (k % 5) * 4 * Math.PI / 5; return [13 + Math.cos(a) * 11, 14 + Math.sin(a) * 11]; }));
 const SPIRAL_ICON = iconPath(Array.from({ length: 48 }, (_, i) => { const t = i / 47, r = 11 * (1 - 0.88 * t), a = t * 2.3 * 2 * Math.PI; return [13 + Math.cos(a) * r, 13 + Math.sin(a) * r]; }));
@@ -35,9 +35,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-const BG = new THREE.Color(0x06030d);
+const BG = new THREE.Color(0x2b2452);
 scene.background = BG.clone();
-scene.fog = new THREE.FogExp2(0x06030d, 0.02);
+scene.fog = new THREE.FogExp2(0x3a3062, 0.013);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 const composer = new EffectComposer(renderer);
@@ -52,9 +52,9 @@ if (isTouch) {
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-const hemi = new THREE.HemisphereLight(0x7a66cc, 0x120818, 1.4);
+const hemi = new THREE.HemisphereLight(0x8f98e8, 0x3a2a3a, 1.0);
 scene.add(hemi);
-const moon = new THREE.DirectionalLight(0xa9b8ff, 1.6);
+const moon = new THREE.DirectionalLight(0xffc6a0, 2.2); // low dusk sun
 moon.position.set(8, 20, 6);
 scene.add(moon);
 
@@ -76,80 +76,96 @@ function flashLight(pos, color, intensity, dur, dist = 16) {
 // =====================================================================
 //  ARENA
 // =====================================================================
-function makeGroundTextures() {
-  const S = 1024;
-  const base = document.createElement('canvas'); base.width = base.height = S;
-  const g = base.getContext('2d');
-  g.fillStyle = '#1a1424'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2600; i++) { // stone noise
-    const v = 20 + Math.random() * 30;
-    g.fillStyle = `rgba(${v},${v * 0.85},${v * 1.25},${Math.random() * 0.5})`;
-    const s = 4 + Math.random() * 28;
-    g.fillRect(Math.random() * S, Math.random() * S, s, s);
-  }
-  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3; // tile cracks
-  for (let i = 0; i < 16; i++) {
-    g.beginPath(); g.moveTo(Math.random() * S, Math.random() * S);
-    for (let k = 0; k < 5; k++) g.lineTo(Math.random() * S, Math.random() * S);
-    g.stroke();
-  }
-  const emi = document.createElement('canvas'); emi.width = emi.height = S;
-  const e = emi.getContext('2d');
-  e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
-  e.translate(S / 2, S / 2); e.scale(60 / 72, 60 / 72); // texture now spans the 72-unit terrain
-  e.strokeStyle = '#8a5bff'; e.shadowColor = '#b48bff'; e.shadowBlur = 12;
-  const ring = (r, w) => { e.lineWidth = w; e.beginPath(); e.arc(0, 0, r, 0, Math.PI * 2); e.stroke(); };
-  ring(490, 5); ring(470, 2); ring(300, 3); ring(285, 1.5); ring(90, 3);
-  e.lineWidth = 2.5;
-  for (let k = 0; k < 2; k++) { // two interlocking triangles
-    e.beginPath();
-    for (let i = 0; i <= 3; i++) {
-      const a = -Math.PI / 2 + k * Math.PI + i * (Math.PI * 2 / 3);
-      e[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 285, Math.sin(a) * 285);
-    }
-    e.stroke();
-  }
-  e.font = 'bold 26px serif'; e.fillStyle = '#a57dff'; e.textAlign = 'center';
-  const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    e.save(); e.rotate(a); e.fillText(runes[i % runes.length], 0, -476); e.restore();
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    e.save(); e.rotate(a); e.fillText(runes[(i * 7) % runes.length], 0, -295 + 26); e.restore();
-  }
-  const t1 = new THREE.CanvasTexture(base); t1.colorSpace = THREE.SRGBColorSpace;
-  const t2 = new THREE.CanvasTexture(emi); t2.colorSpace = THREE.SRGBColorSpace;
-  t1.anisotropy = t2.anisotropy = 4;
-  return [t1, t2];
-}
-const [groundMap, groundEmi] = makeGroundTextures();
-const terrain = new Terrain({ size: 72, seg: isTouch ? 120 : 144, map: groundMap, emissiveMap: groundEmi });
-scene.add(terrain.mesh);
-const groundAt = (x, z) => terrain.heightAt(x, z);
-const outer = new THREE.Mesh(new THREE.RingGeometry(34, 120, 64), new THREE.MeshStandardMaterial({ color: 0x0c0814, roughness: 1 }));
-outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02;
-scene.add(outer);
+const world = new World(scene);
+const terrain = world; // spells talk to the ground through this
+const groundAt = (x, z) => world.heightAt(x, z);
+// Remembered land: the crater around Brambleford, and the old road east until it fades into mist.
+const ROAD_KNOWN = (() => { for (let d = 0; d < ROAD_LENGTH; d++) { const p = roadPoint(d); if (Math.hypot(p.x, p.z) > 86) return d; } return ROAD_LENGTH; })();
+world.addArea(GEO.crater.x, GEO.crater.z, 80);
+const oldRoad = world.addRoad(GEO.road, 10, ROAD_KNOWN);
+const emberArea = world.addArea(GEO.ember.x, GEO.ember.z, GEO.ember.r + 8, 0);
+world.stream(GEO.home.x, GEO.home.z, true);
+const TOON_GRAD = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);
+TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.NearestFilter; TOON_GRAD.needsUpdate = true;
+const props = createProps(scene, world, TOON_GRAD);
+props.rebuild();
+world.onChunksChanged = () => props.rebuild();
+world.onDeform = (x, z, r) => props.settle(x, z, r * 1.7);
+// A sea of mist below the edge of the remembered world, out to the horizon.
+const mistSea = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#b9b2d8'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 10 + Math.random() * 40, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,250,255,${0.15 + Math.random() * 0.2})`); gr.addColorStop(1, 'rgba(255,250,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 40); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ map: t, color: 0x9a92c4 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = -7; scene.add(m);
+  return m;
+})();
 
-// Pillars with floating crystals
-const crystals = [];
-{
-  const pillarGeo = new THREE.CylinderGeometry(0.9, 1.2, 6, 6);
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2a2236, roughness: 0.85, flatShading: true });
-  const crysGeo = new THREE.OctahedronGeometry(0.7, 0);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const p = new THREE.Mesh(pillarGeo, pillarMat);
-    p.position.set(Math.cos(a) * (ARENA_R + 6), 3, Math.sin(a) * (ARENA_R + 6));
-    scene.add(p);
-    const c = new THREE.Mesh(crysGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.6, 3.2) }));
-    c.position.copy(p.position); c.position.y = 7.4; c.scale.y = 1.6;
-    c.userData.phase = Math.random() * 6;
-    scene.add(c); crystals.push(c);
+// The mist wall: soft sprites drifting along the shore of the known world.
+const mist = (() => {
+  const MAX = 420, pos = new Float32Array(MAX * 3), seed = new Float32Array(MAX);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  g.setDrawRange(0, 0);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: world.uTime, uColor: { value: world.uMist.value }, uScale: { value: 600 } },
+    vertexShader: `attribute float seed; uniform float uTime; uniform float uScale; varying float vA;
+      void main() {
+        vec3 p = position; p.x += sin(uTime * 0.2 + seed * 6.0) * 1.5; p.z += cos(uTime * 0.17 + seed * 5.0) * 1.5; p.y += sin(uTime * 0.3 + seed * 9.0) * 0.8;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = min(900.0, uScale * (4.0 + seed * 4.0) / -mv.z); vA = 0.6 + 0.4 * sin(uTime * 0.5 + seed * 20.0);
+      }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA;
+      void main() { float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(uColor * 1.1, a * a * 0.3 * vA); }`,
+    transparent: true, depthWrite: false,
+  });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts);
+  const shore = []; let lx = 1e9, lz = 1e9, lv = -1;
+  return {
+    mat,
+    update(px, pz) {
+      if (Math.hypot(px - lx, pz - lz) < 6 && lv === world.maskVersion) return;
+      lx = px; lz = pz; lv = world.maskVersion;
+      world.shorePoints(px, pz, 64, shore);
+      const r = rand(7), step = Math.max(2, Math.ceil(shore.length / MAX) * 2);
+      let n = 0;
+      for (let i = 0; i < shore.length && n < MAX; i += step) {
+        const x = shore[i] + (r() - .5) * 2, z = shore[i + 1] + (r() - .5) * 2;
+        pos[n * 3] = x; pos[n * 3 + 1] = groundAt(x, z) - 2 + r() * 6; pos[n * 3 + 2] = z; seed[n] = r(); n++;
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.seed.needsUpdate = true; g.setDrawRange(0, n);
+    },
+  };
+})();
+
+// Glowing waystones line the old road; they light up as the road is remembered.
+const roadStones = (() => {
+  const list = [];
+  for (let d = 2; d < ROAD_LENGTH; d += 5) for (const side of [-1, 1]) {
+    const p = roadPoint(d); list.push({ d, x: p.x - p.dz * side * 3.6, z: p.z + p.dx * side * 3.6, s: 0 });
   }
-}
-// Stars
+  const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.5, 3.2) }), list.length);
+  mesh.frustumCulled = false; scene.add(mesh);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  return {
+    update(dt, progress, time) {
+      list.forEach((st, i) => {
+        const want = st.d <= progress ? 1 : 0;
+        if (want && st.s < 1 && st.s === 0) P.burst(v.set(st.x, groundAt(st.x, st.z) + 0.4, st.z), 8, 3, [[1.2, 1.6, 4], [2, 2, 4]], 0.3, 0.5, { up: 2 });
+        st.s += (want - st.s) * Math.min(1, dt * 6); if (Math.abs(st.s - want) < 0.01) st.s = want;
+        const bob = Math.sin(time * 2 + i) * 0.08;
+        m4.compose(v.set(st.x, groundAt(st.x, st.z) + 0.35 + bob, st.z), q, sc.setScalar(st.s * (1 + 0.15 * Math.sin(time * 3 + i))));
+        mesh.setMatrixAt(i, m4);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+})();
+
+// Stars (they follow the camera)
+let stars;
 {
   const n = 600, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -157,7 +173,7 @@ const crystals = [];
     pos.set([Math.cos(a) * r, 20 + Math.random() * 60, Math.sin(a) * r], i * 3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfaaff, size: 0.5, fog: false })));
+  stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfaaff, size: 0.5, fog: false })); scene.add(stars);
 }
 
 // =====================================================================
@@ -234,7 +250,7 @@ class Particles {
       const k = i * 3, d = Math.exp(-drag[i] * dt);
       vel[k] *= d; vel[k + 1] = vel[k + 1] * d - grav[i] * dt; vel[k + 2] *= d;
       pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt;
-      if (vel[k + 1] < 0 && pos[k + 1] < 3.1) { const gy = terrain.heightAt(pos[k], pos[k + 2]) + 0.05; if (pos[k + 1] < gy) { pos[k + 1] = gy; vel[k + 1] *= -0.3; } }
+      if (vel[k + 1] < 0) { const gy = terrain.heightAt(pos[k], pos[k + 2]) + 0.05; if (pos[k + 1] < gy) { pos[k + 1] = gy; vel[k + 1] *= -0.3; } }
       const t = l / maxLife[i], f = t < 0.7 ? t / 0.7 : 1;
       col[k] = base[k] * f; col[k + 1] = base[k + 1] * f; col[k + 2] = base[k + 2] * f;
       size[i] = s1[i] + (s0[i] - s1[i]) * t;
@@ -325,7 +341,7 @@ function flashSphere(pos, radius, color, dur = 0.3) {
 //  SCREEN JUICE
 // =====================================================================
 // Camera focus: pulls the camera back to keep a big event (the ultimate) in frame with the player.
-const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0 };
+const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0, full: false };
 const juice = { shake: 0, hitstop: 0, hitstopCd: 0, timeScale: 1, slowmo: 0, fovKick: 0 };
 const flashEl = document.getElementById('flash');
 const vignetteEl = document.getElementById('vignette');
@@ -562,30 +578,24 @@ function makeEnemy(type, x, z) {
   const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
   g.position.set(x, groundAt(x, z) + T.y, z);
   scene.add(g);
-  const wave = state.wave;
+  const wave = state.threat;
   const e = {
     type, T, mesh: g, body, mat, shell, pos: g.position, vel: new THREE.Vector3(),
     hp: T.hp * (1 + 0.1 * (wave - 1)), maxHp: T.hp * (1 + 0.1 * (wave - 1)), radius: r,
     speed: T.speed * (1 + 0.025 * (wave - 1)), flash: 0, frozen: 0, slow: 0, dead: false, spawnT: 0,
-    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
+    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, aggro: false, home: { x, z }, wander: null, wanderT: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
   };
   enemies.push(e);
   return e;
 }
 
-function spawnPortal(type) {
-  let a, x, z, tries = 0;
-  do {
-    a = Math.random() * Math.PI * 2;
-    const r = ARENA_R * (0.55 + Math.random() * 0.4);
-    x = Math.cos(a) * r; z = Math.sin(a) * r; tries++;
-  } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 9 && tries < 20);
+function spawnPortal(type, x, z) {
   const m = POOL.ring.get();
   m.material.color.setRGB(3, 0.4, 5); m.material.opacity = 0.9; m.scale.setScalar(0.01); m.position.set(x, groundAt(x, z) + 0.06, z);
   const s = TYPES[type].radius * 1.8;
-  const p = { type, x, z, t: 0, dur: 0.9, mesh: m, s };
-  portals.push(p);
+  portals.push({ type, x, z, t: 0, dur: 0.9, mesh: m, s });
 }
+function despawn(e) { if (e.dead) return; e.dead = true; scene.remove(e.mesh); }
 
 // Ultimate charge fills from damage dealt (~700 damage for a full bar).
 const ULT_PER_DMG = 100 / 700;
@@ -702,6 +712,16 @@ function castBolt(target, fallbackDir) {
   sfx('bolt');
 }
 
+// Trees fall to burnt stumps, rocks and bushes shatter.
+function breakProps(p, r) {
+  for (const b of props.blast(p.x, p.z, r)) {
+    const at = tmpV.set(b.x, b.y + 1.2, b.z);
+    const leafy = b.kind === 'tree' || b.kind === 'pine' || b.kind === 'bush' || b.kind === 'flowers';
+    if (leafy) P.burst(at, 26, 6, [[0.5, 1.3, 0.35], [0.8, 1.5, 0.4], [2.5, 1, 0.2]], 0.35, 1.2, { up: 2, grav: 3, drag: 1.5 });
+    if (b.kind === 'crystal') P.burst(at, 30, 8, PAL.fire, 0.4, 0.8);
+    throwDebris(at, b.kind === 'flowers' ? 0 : 3, 6, 0.35, b.kind !== 'rock');
+  }
+}
 function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347', crater = null) {
   const p = pos.clone(); p.y = Math.max(groundAt(p.x, p.z) + 0.6, p.y);
   for (const e of enemies) {
@@ -721,6 +741,7 @@ function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347', crater = 
     terrain.deform(p.x, p.z, crater.r, crater.depth, { rim: crater.rim, heat: crater.heat, scorch: 1 });
     throwDebris(p, crater.debris ?? 6, 9, 0.6, true);
   }
+  breakProps(p, radius * 0.85);
   flashLight(p, 0xff6a1a, 75 * big, 0.5, 22);
   shake(0.55 * big); hitstop(0.07 * big); juice.fovKick = Math.max(juice.fovKick, 4 * big);
   screenFlash('rgba(255,140,40,1)', 0.12 * big);
@@ -1061,7 +1082,6 @@ function pickUltTarget() {
     if (n > bestN) { bestN = n; best = e; }
   }
   const p = best ? best.pos.clone() : player.pos.clone().add(new THREE.Vector3(Math.sin(player.facing) * 9, 0, Math.cos(player.facing) * 9));
-  const r = Math.hypot(p.x, p.z); if (r > ARENA_R - 2) p.multiplyScalar((ARENA_R - 2) / r);
   p.y = groundAt(p.x, p.z);
   return p;
 }
@@ -1158,6 +1178,7 @@ function castSingularity() {
 
 function singularityImpact(p) {
   const { craterR, craterDepth, blastR, dmg } = ULT;
+  breakProps(p, blastR);
   terrain.deform(p.x, p.z, craterR, craterDepth, { rim: 1.3, heat: 1, heatR: craterR * 1.1, scorch: 1 });
   for (const e of enemies) {
     if (e.dead) continue;
@@ -1304,23 +1325,92 @@ function popNumber(pos, val, color, big) {
 // =====================================================================
 //  GAME STATE / WAVES
 // =====================================================================
-const state = { mode: 'title', wave: 0, queue: [], spawnT: 0, betweenT: 0, score: 0, kills: 0, combo: 0, comboT: 0 };
+const state = { mode: 'title', threat: 1, spawnT: 0, region: '', score: 0, kills: 0, combo: 0, comboT: 0, calmT: 0 };
+const flags = {}; // story progress
 const bannerEl = document.getElementById('banner');
 let bannerT = 0;
 function banner(html, dur = 2) { bannerEl.innerHTML = html; bannerT = dur; }
 
-function startWave(n) {
-  state.wave = n;
-  const q = [];
-  const grunts = 4 + n * 2, casters = n >= 2 ? Math.floor((n - 1) * 1.3) : 0, brutes = n >= 3 ? Math.floor((n - 2) * 0.9) : 0;
-  for (let i = 0; i < grunts; i++) q.push('grunt');
-  for (let i = 0; i < casters; i++) q.push('caster');
-  for (let i = 0; i < brutes; i++) q.push('brute');
-  for (let i = q.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [q[i], q[j]] = [q[j], q[i]]; }
-  state.queue = q; state.spawnT = 1.2;
-  banner(`WAVE ${n}<small>${n === 1 ? 'DRAW TO CAST' : 'THEY GROW STRONGER'}</small>`, 2.2);
-  document.getElementById('wave').textContent = `WAVE ${n}`;
-  sfx('wave');
+// ---- regions and the roaming spawner
+const REGIONS = {
+  crater: { name: 'BRAMBLEFORD CRATER', sub: 'home, sort of', threat: 1, cap: 5 },
+  road: { name: 'THE OLD ROAD', sub: 'it remembers footsteps', threat: 1.3, cap: 6 },
+  ember: { name: 'EMBER HOLLOW', sub: 'still warm, after all this time', threat: 2, cap: 9 },
+};
+function regionAt(x, z) {
+  if (Math.hypot(x - GEO.ember.x, z - GEO.ember.z) < GEO.ember.r + 6) return 'ember';
+  if (Math.hypot(x - GEO.crater.x, z - GEO.crater.z) < 76) return 'crater';
+  return 'road';
+}
+function spawnerUpdate(dt) {
+  state.spawnT -= dt;
+  if (state.spawnT > 0) return;
+  state.spawnT = 1.1;
+  for (const e of enemies) if (!e.dead && e.pos.distanceTo(player.pos) > 80) despawn(e);
+  const R = REGIONS[state.region] || REGIONS.crater;
+  const alive = enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0) + portals.length;
+  if (alive >= R.cap) return;
+  for (let t = 0; t < 14; t++) {
+    const a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 24;
+    const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+    if (world.knownAt(x, z) < 0.9) continue;
+    if (Math.hypot(x - GEO.home.x, z - GEO.home.z) < 24) continue; // the village is safe(ish)
+    const roll = Math.random(), reg = regionAt(x, z);
+    const type = reg === 'ember' ? (roll < 0.45 ? 'grunt' : roll < 0.75 ? 'caster' : 'brute') : (roll < 0.72 ? 'grunt' : roll < 0.93 ? 'caster' : 'brute');
+    const pack = type === 'grunt' ? 1 + (Math.random() * 3 | 0) : 1;
+    for (let k = 0; k < pack && alive + k < R.cap + 1; k++) spawnPortal(type, x + (Math.random() - .5) * 4, z + (Math.random() - .5) * 4);
+    return;
+  }
+}
+
+// ---- the first memory: a shard that brings back the road to Ember Hollow
+const shard = (() => {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 4) }));
+  gem.scale.y = 1.6; g.add(gem);
+  const ring = new THREE.Mesh(ringGeo, addMat(new THREE.Color(1.2, 0.8, 3), 0.5)); ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(1.6); g.add(ring);
+  const pos = new THREE.Vector3(-22, 0, -14); pos.y = groundAt(pos.x, pos.z);
+  g.position.copy(pos); scene.add(g);
+  return { g, gem, ring, pos };
+})();
+let reveal = null;
+function revealEmberRoad() {
+  flags.emberRoad = true;
+  shard.g.visible = false;
+  P.burst(shard.pos.clone().setY(shard.pos.y + 1.2), 80, 9, [[2.2, 1.6, 4], [1.2, 1.5, 4], [3, 3, 4]], 0.5, 0.8, { up: 3 });
+  shockwave(shard.pos, 6, new THREE.Color(1.5, 1, 4), 0.6);
+  screenFlash('rgba(200,180,255,1)', 0.35); sfx('ultReady'); vibrate([30, 40, 30]);
+  banner('A MEMORY STIRS<small>a road you once walked</small>', 3.2);
+  state.mode = 'cutscene';
+  reveal = { t: 0, from: oldRoad.progress };
+}
+function updateReveal(dt) {
+  if (!reveal) return;
+  const RT = 6, GT = 2.5;
+  reveal.t += dt;
+  const k = Math.min(1, reveal.t / RT), e = k * k * (3 - 2 * k);
+  oldRoad.progress = reveal.from + (ROAD_LENGTH - reveal.from) * e;
+  const tip = roadPoint(oldRoad.progress);
+  if (reveal.t > RT) emberArea.grow = Math.min(1, (reveal.t - RT) / GT);
+  world.redrawMask();
+  if ((reveal.n = (reveal.n || 0) + 1) % 6 === 0) props.rebuild();
+  const focus = reveal.t > RT ? { x: GEO.ember.x, z: GEO.ember.z } : tip;
+  camFocus.p.set(focus.x, groundAt(focus.x, focus.z), focus.z); camFocus.h = 6; camFocus.hold = 0.6; camFocus.full = true;
+  if (Math.random() < 0.8) P.burst(tmpV.set(tip.x, groundAt(tip.x, tip.z) + 0.5, tip.z), 3, 4, [[1.2, 1.5, 4], [2.2, 1.6, 4]], 0.3, 0.6, { up: 3 });
+  if (reveal.t > RT + GT + 0.8) {
+    reveal = null; state.mode = 'play'; camFocus.full = false; props.rebuild(); saveGame();
+    banner(`EMBER HOLLOW<small>remembered</small>`, 3);
+  }
+}
+
+function respawn() {
+  for (const e of enemies) despawn(e);
+  for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
+  player.hp = player.maxHp; player.mp = player.maxMp; player.dead = false; player.iframes = 2;
+  player.pos.set(GEO.home.x, 0, GEO.home.z); player.pos.y = groundAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0);
+  wizard.visible = true; state.mode = 'play'; state.spawnT = 4;
+  camTarget.copy(player.pos);
+  banner('YOU WAKE IN BRAMBLEFORD<small>was it a dream?</small>', 3);
 }
 
 function hurtPlayer(amt, from) {
@@ -1335,7 +1425,7 @@ function hurtPlayer(amt, from) {
     explode(player.pos, 3, 0, PAL.arcane, 1.2);
     wizard.visible = false;
     setTimeout(() => {
-      document.getElementById('overStats').innerHTML = `Wave <b>${state.wave}</b> · <b>${state.kills}</b> kills · <b>${state.score}</b> points`;
+      document.getElementById('overStats').innerHTML = `<b>${state.kills}</b> creatures returned to the mist`;
       document.getElementById('over').classList.remove('hidden');
     }, 1400);
   }
@@ -1353,12 +1443,46 @@ const hpBar = document.querySelector('#hp > i'), mpBar = document.querySelector(
 const scoreEl = document.getElementById('score'), comboEl = document.getElementById('combo');
 if (!isTouch) document.getElementById('movehint').textContent = 'WASD MOVE · DRAG MOUSE TO CAST';
 
-document.getElementById('start').addEventListener('pointerdown', e => {
-  e.preventDefault(); audio()?.resume?.();
+// ---- saving (local storage): position, health, story flags, terrain damage, broken props
+const SAVE_KEY = 'runecaster-save-v1';
+function saveGame() {
+  if (state.mode === 'title' || player.dead) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 1, pos: [player.pos.x, player.pos.z], hp: player.hp, ult: player.ult, kills: state.kills, flags,
+      terrain: world.serialize(), props: props.serialize(),
+    }));
+  } catch (err) { /* storage full or unavailable: keep playing */ }
+}
+function loadGame() {
+  let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { d = null; }
+  if (!d || d.v !== 1) return false;
+  Object.assign(flags, d.flags || {});
+  if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
+  world.restore(d.terrain); props.restore(d.props);
+  player.pos.set(d.pos[0], 0, d.pos[1]); player.pos.y = groundAt(player.pos.x, player.pos.z);
+  player.hp = Math.max(30, d.hp | 0); player.ult = d.ult || 0; state.kills = d.kills || 0;
+  camTarget.copy(player.pos); world.stream(player.pos.x, player.pos.z, true);
+  return true;
+}
+let saveT = 0;
+addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+const hasSave = !!localStorage.getItem(SAVE_KEY);
+if (hasSave) { document.getElementById('goText').textContent = 'TAP TO CONTINUE'; document.getElementById('newGame').classList.remove('hidden'); }
+function beginPlay(fresh) {
+  audio()?.resume?.();
   document.getElementById('start').classList.add('hidden');
-  state.mode = 'play'; startWave(1);
+  const loaded = !fresh && loadGame();
+  state.mode = 'play'; state.spawnT = 3;
+  banner(loaded ? 'WELCOME BACK<small>the mist hasn\'t moved. probably.</small>' : 'BRAMBLEFORD<small>the air smells of rain and old smoke</small>', 3);
+}
+document.getElementById('newGame').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  localStorage.removeItem(SAVE_KEY); beginPlay(true);
 });
-document.getElementById('over').addEventListener('pointerdown', e => { e.preventDefault(); location.reload(); });
+document.getElementById('start').addEventListener('pointerdown', e => { e.preventDefault(); beginPlay(false); });
+document.getElementById('over').addEventListener('pointerdown', e => { e.preventDefault(); document.getElementById('over').classList.add('hidden'); respawn(); });
 
 // =====================================================================
 //  RESIZE
@@ -1373,6 +1497,7 @@ function resize() {
   overlay.width = w * Math.min(devicePixelRatio, 1.5); overlay.height = h * Math.min(devicePixelRatio, 1.5); overlayClean = false;
   octx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
   P.mat.uniforms.uScale.value = (h * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  mist.mat.uniforms.uScale.value = P.mat.uniforms.uScale.value;
 }
 addEventListener('resize', resize); resize();
 
@@ -1407,13 +1532,20 @@ function update(dtReal) {
     const speed = 7.5;
     player.vel.x += (mx * speed - player.vel.x) * Math.min(1, dt * 12);
     player.vel.z += (mz * speed - player.vel.z) * Math.min(1, dt * 12);
+    const ox = player.pos.x, oz = player.pos.z;
     player.pos.addScaledVector(player.vel, dt);
-    const r = Math.hypot(player.pos.x, player.pos.z);
-    if (r > ARENA_R) { player.pos.x *= ARENA_R / r; player.pos.z *= ARENA_R / r; }
+    // the mist: forgotten land can't be walked on (slide along the shore)
+    if (world.knownAt(player.pos.x, player.pos.z) < 0.6) {
+      if (world.knownAt(player.pos.x, oz) >= 0.6) player.pos.z = oz;
+      else if (world.knownAt(ox, player.pos.z) >= 0.6) player.pos.x = ox;
+      else { player.pos.x = ox; player.pos.z = oz; }
+    }
+    props.collide(player.pos, 0.45);
     player.pos.y = groundAt(player.pos.x, player.pos.z);
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
-    player.hp = Math.min(player.maxHp, player.hp + dt * 0.8);
+    state.calmT = enemies.some(e => !e.dead && e.aggro) ? 0 : state.calmT + dt;
+    player.hp = Math.min(player.maxHp, player.hp + dt * (state.calmT > 4 ? 6 : 0.8)); // heal up between fights
   }
   player.iframes -= dt; player.castAnim -= dt; player.flash -= dt;
 
@@ -1474,17 +1606,26 @@ function update(dtReal) {
   // ambient sparkle around the staff
   if (Math.random() < 0.5 && !player.dead) { const t = tipWorld(); P.spawn(t.x + (Math.random() - .5) * .4, t.y, t.z + (Math.random() - .5) * .4, 0, 0.8, 0, 0.8, 1.4, 4, 0.2, 0.6, { drag: 1 }); }
 
-  // ---- waves
-  if (state.mode === 'play') {
-    if (state.queue.length) {
-      state.spawnT -= dt;
-      if (state.spawnT <= 0) { spawnPortal(state.queue.shift()); state.spawnT = Math.max(0.35, 1.25 - state.wave * 0.08); }
-    } else if (!enemies.length && !portals.length) {
-      if (state.betweenT <= 0) { state.betweenT = 2.5; banner(`WAVE ${state.wave} CLEARED<small>+25 HEALTH</small>`, 2); W.happy = 2.2; player.hp = Math.min(player.maxHp, player.hp + 25); }
-      state.betweenT -= dt;
-      if (state.betweenT <= 0) startWave(state.wave + 1);
+  // ---- world: regions, roaming monsters, the memory shard
+  if (state.mode === 'play' || state.mode === 'cutscene') {
+    const reg = regionAt(player.pos.x, player.pos.z);
+    if (reg !== state.region) {
+      const R = REGIONS[reg]; state.region = reg; state.threat = R.threat;
+      document.getElementById('wave').textContent = R.name;
+      if (state.mode === 'play') banner(`${R.name}<small>${R.sub}</small>`, 2.4);
     }
+    if (state.mode === 'play') spawnerUpdate(dt);
   }
+  if (shard.g.visible) {
+    shard.gem.rotation.y += dt * 1.5; shard.gem.position.y = 1.3 + Math.sin(time * 2) * 0.2;
+    shard.ring.rotation.z -= dt; shard.ring.scale.setScalar(1.6 + Math.sin(time * 3) * 0.15);
+    if (Math.random() < 0.3) P.spawn(shard.pos.x + (Math.random() - .5), shard.pos.y + 0.6, shard.pos.z + (Math.random() - .5), 0, 1.5, 0, 1.5, 1.2, 4, 0.25, 0.9, { drag: 1 });
+    if (state.mode === 'play' && Math.hypot(player.pos.x - shard.pos.x, player.pos.z - shard.pos.z) < 2.2) revealEmberRoad();
+  }
+  updateReveal(dt);
+  if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
+  roadStones.update(dt, oldRoad.progress, time);
+  mist.update(player.pos.x, player.pos.z);
   state.comboT -= dt; if (state.comboT <= 0) state.combo = 0;
 
   // ---- portals
@@ -1515,7 +1656,15 @@ function update(dtReal) {
     const dist = to.length(); to.normalize();
     let spd = e.speed * (frozen ? 0 : e.slow > 0 ? 0.4 : 1);
     want.copy(to);
-    if (e.type === 'caster') {
+    if (!e.aggro) { if (dist < 15 || e.hp < e.maxHp) e.aggro = true; }
+    else if (dist > 45) e.aggro = false;
+    if (!e.aggro) { // potter about near home
+      e.wanderT -= dt;
+      if (e.wanderT <= 0 || !e.wander) { e.wanderT = 2 + Math.random() * 3; e.wander = { x: e.home.x + (Math.random() - .5) * 10, z: e.home.z + (Math.random() - .5) * 10 }; }
+      want.set(e.wander.x - e.pos.x, 0, e.wander.z - e.pos.z);
+      const wl = want.length(); if (wl < 0.6) want.set(0, 0, 0); else want.multiplyScalar(0.35 / wl);
+    }
+    if (e.type === 'caster' && e.aggro) {
       if (dist < 9) want.negate(); else if (dist < 13) want.set(-to.z, 0, to.x).multiplyScalar(Math.sin(e.phase) > 0 ? 1 : -1);
       if (!frozen && state.mode === 'play') {
         e.shootT -= dt;
@@ -1531,15 +1680,15 @@ function update(dtReal) {
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); want.x += dx / d * 1.5 * (rr - d); want.z += dz / d * 1.5 * (rr - d); }
     }
     e.vel.multiplyScalar(Math.exp(-6 * dt)); // knockback decay
+    const eox = e.pos.x, eoz = e.pos.z;
     e.pos.x += (want.x * spd + e.vel.x) * dt;
     e.pos.z += (want.z * spd + e.vel.z) * dt;
-    const r = Math.hypot(e.pos.x, e.pos.z);
-    if (r > ARENA_R + 2) { e.pos.x *= (ARENA_R + 2) / r; e.pos.z *= (ARENA_R + 2) / r; }
+    if (world.knownAt(e.pos.x, e.pos.z) < 0.6) { e.pos.x = eox; e.pos.z = eoz; }
     e.phase += dt;
     const gy = groundAt(e.pos.x, e.pos.z);
     e.pos.y = gy + e.T.y;
     if (!frozen) {
-      e.mesh.rotation.y = Math.atan2(to.x, to.z);
+      if (e.aggro) e.mesh.rotation.y = Math.atan2(to.x, to.z); else if (want.lengthSq() > 0.01) e.mesh.rotation.y = Math.atan2(want.x, want.z);
       e.pos.y += e.type === 'caster' ? Math.sin(e.phase * 2) * 0.3 : Math.abs(Math.sin(e.phase * 8)) * 0.15;
       e.body.rotation.x = e.type === 'caster' ? e.phase * 2 : Math.sin(e.phase * 8) * 0.15;
     }
@@ -1582,7 +1731,7 @@ function update(dtReal) {
     }
     if (!done && p.onGround && p.pos.y <= groundAt(p.pos.x, p.pos.z) + 0.2) { p.onGround(); done = true; }
     if (!done && p.life <= 0) { p.onExpire?.(); done = true; }
-    if (!done && Math.hypot(p.pos.x, p.pos.z) > ARENA_R + 12) done = true;
+    if (!done && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > 70) done = true;
     if (done) {
       scene.remove(p.mesh);
       projectiles.splice(i, 1);
@@ -1606,14 +1755,17 @@ function update(dtReal) {
     if (l.userData.t > 0) { l.userData.t -= dt; l.intensity = l.userData.peak * Math.max(0, l.userData.t / l.userData.dur); }
     else l.intensity = 0;
   }
-  hemi.intensity += (1.4 - hemi.intensity) * Math.min(1, dt * 6);
-  terrain.material.emissiveIntensity = 0.5 + Math.sin(time * 1.5) * 0.12;
-  terrain.update(dt, time);
-  for (const c of crystals) { c.rotation.y += dt; c.position.y = 7.4 + Math.sin(time * 1.3 + c.userData.phase) * 0.35; }
-  // ambient embers floating through the arena
-  for (let i = 0; i < 2; i++) {
-    const a = Math.random() * 6.28, r = Math.random() * ARENA_R;
-    P.spawn(Math.cos(a) * r, groundAt(Math.cos(a) * r, Math.sin(a) * r) + 0.1, Math.sin(a) * r, (Math.random() - .5) * 0.5, 0.6 + Math.random(), (Math.random() - .5) * 0.5, 1.2, 0.5, 2.4, 0.12, 3, { drag: 0.2 });
+  hemi.intensity += (1.0 - hemi.intensity) * Math.min(1, dt * 6);
+  world.update(dt, time, camTarget.x, camTarget.z); // stream terrain around what the camera looks at
+  stars.position.set(camera.position.x, 0, camera.position.z);
+  mistSea.position.x = camera.position.x; mistSea.position.z = camera.position.z;
+  // ambient life: fireflies in the meadows, embers in Ember Hollow
+  if (Math.random() < 0.8) {
+    const a = Math.random() * 6.28, r = 3 + Math.random() * 26, x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+    if (world.knownAt(x, z) > 0.7) {
+      if (regionAt(x, z) === 'ember') P.spawn(x, groundAt(x, z) + 0.1, z, (Math.random() - .5) * 0.5, 0.6 + Math.random(), (Math.random() - .5) * 0.5, 3, 0.8, 0.2, 0.12, 3, { drag: 0.2 });
+      else P.spawn(x, groundAt(x, z) + 0.4 + Math.random() * 1.5, z, (Math.random() - .5) * 0.6, 0.15, (Math.random() - .5) * 0.6, 1.4, 1.8, 0.4, 0.13, 3.5, { drag: 0.5 });
+    }
   }
 
   updateDebris(dt);
@@ -1626,8 +1778,9 @@ function update(dtReal) {
   let fx = player.pos.x, fz = player.pos.z, fy = player.pos.y, extra = 0;
   if (camFocus.w > 0.001) { // frame the player and the event together, backing off as they separate
     const w = camFocus.w, dx = camFocus.p.x - fx, dz = camFocus.p.z - fz;
-    fx += dx * 0.5 * w; fz += dz * 0.5 * w; fy += (camFocus.p.y - fy) * 0.5 * w;
-    extra = w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
+    const share = camFocus.full ? 1 : 0.5;
+    fx += dx * share * w; fz += dz * share * w; fy += (camFocus.p.y - fy) * share * w;
+    extra = camFocus.full ? w * 9 : w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
   }
   camTarget.x += (fx - camTarget.x) * cl; camTarget.z += (fz - camTarget.z) * cl;
   camTarget.y += (fy - camTarget.y) * cl * 0.6;
@@ -1791,9 +1944,10 @@ function prewarm() {
   for (const [k, arr] of take) for (const m of arr) POOL[k].put(m);
   for (const m of extras) scene.remove(m);
 }
+player.pos.set(GEO.home.x, groundAt(GEO.home.x, GEO.home.z), GEO.home.z);
 prewarm();
-camTarget.set(0, 0, 0);
+camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
