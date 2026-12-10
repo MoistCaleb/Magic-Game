@@ -36,7 +36,7 @@ Brambleford is forgetting things. Mote sets out to find what his neighbours have
 2. **The glimmer shard**: the first memory; the Old Road fades back into existence (built).
 3. **The Old Road**: a halfway inn, *The Last Lantern*; travellers who seem to have met Mote before; the toll-keeper of a bridge to nowhere (mini-boss).
 4. **Ember Hollow**: cooling lava with a remembered rune; the ruins of Tamsin's workshop, her notebooks full of *Master says...*; **Kindle** (firefly); the Singularity memory.
-5. **Lantern Night**: the village lights its lanterns and they drift up into the statue's raised hand. The Mayor's speech has a gap; Bun sings the lullaby with its gap; Whiskers says "meow" for the first time. The corruption tier goes to 1 here (the code currently does it after the shard; move it).
+5. **Lantern Night** (no calendar: it happens when the player has finished Act 1's main quests): the village lights its lanterns and they drift up into the statue's raised hand. The Mayor's speech has a gap; Bun sings the lullaby with its gap; Whiskers says "meow" for the first time. The corruption tier goes to 1 here (the code currently does it after the shard; move it).
 
 **Lost-things quests on the board** (each cute, each planting something for later)
 | Villager | Lost | Really |
