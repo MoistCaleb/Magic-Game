@@ -28,6 +28,23 @@ The cosy opening. Mote sets out to find what his neighbours have lost, and every
 
 Each one found makes the village happier and the corruption tier higher. The glimmer shard is the first.
 
+### Length and regions
+Aim: a 20 to 30 hour game, about 2 to 3 hours per region. Each region has its own settlement (with real and fake residents), lost-things quests, three creature species, a terrain mechanic, a Mote husk and a note to himself, and a boss who was someone Vesper knew. Brambleford keeps changing between acts so going home stays worth it. Build one region at a time, complete, rather than roughing out all of them.
+
+| # | Region | Mechanic | Boss: who it was |
+|---|---|---|---|
+| 1 | Brambleford | Gardening, digging | None; lost-things quests teach the systems |
+| 2 | The Old Road | Travel, ambushes | Mini-boss: the cheerful toll-keeper of a bridge to nowhere |
+| 3 | Ember Hollow | Cooling lava | **Tamsin**, his apprentice: a firefly |
+| 4 | Lanternfen (marsh village on stilts) | Lights, fog, wisps | **Rosamund Hollowmere**, his mother, who kept a lantern in the window for years: a lanternfly. Bun's lullaby was hers; the gap is her son's name |
+| 5 | Glasswater | Ice bridges | **Ansel**: a water strider |
+| 6 | Thimbleton (town of tailors and toymakers) | Stitching and raising terrain | **Cassius Penhallow**, his old rival, who tried to sew Vesper's name back into the world: a bagworm in a case of name-tags |
+| 7 | Sky Ruins | Raising bridges between islands | The academy hive and its queen, headmistress **Morwenna Gale** |
+| 8 | The Pale Orchard (Vesper's childhood home) | Growth, overgrowth | **The last Mote**: a previous loop's husk, still walking. Sorrel's grave; the hidden ending starts here |
+| 9 | The Hollow Below | Everything | **Whiskers**, which finally speaks |
+
+Corruption tier: 1 after the first memory, 2 after Glasswater, 3 after the Sky Ruins.
+
 ### The bosses are people Vesper knew
 | Region | Boss | Who it was | What Mote learns |
 |---|---|---|---|
@@ -36,13 +53,16 @@ Each one found makes the village happier and the corruption tier higher. The gli
 | Sky Ruins | The academy as a hive, the headmistress its queen | His school, students and teachers | Vesper didn't find the Hollow, he *opened* it, as a student showing off. His cat **Sorrel** was in the room and was eaten first |
 | The Hollow Below | **Whiskers**: cat, then mantis, then the rest of the Hollow coming up through the hole it has held open | The part of the Hollow small enough to slip through the seal | Everything |
 
+### Whiskers is silent
+Whiskers never speaks ("mrow", then "meow") until the seal breaks right before the end and its true form is free. Then it talks, in Mote's own voice.
+
 ### The loop
 Mote has done this before: remembered, reached the bottom, chosen to forget, woken in his cottage. The plaque wears off "every year". Maple's "since always, dear" is literally true.
 
 ### Brambleford is partly fake
 Whiskers keeps the village cosy so Mote stays comfortable while the seal wears thin. Some villagers are real people who were erased along with Vesper; the rest are things the Hollow wears, arranged to make him want to stay.
 
-**The rule: the Hollow can only transform what it made.** Fake villagers go insect as the corruption tier rises. Real villagers never change shape; they only look more tired and more frightened every act, and they are the only people in town who seem scared. Real people also have full old-world names (like Vesper, Tamsin, Ansel, Sorrel); the fake ones have a single cute name and no surname.
+**Everyone transforms**, real or not, because the Hollow is coming through everything. The difference is how they take it. **Fake villagers don't notice**: Maple hums while her wings unfold. **Real villagers know, and hide it**: Ida wears gloves to class, Fen wraps her arms in fishing net, Wick stops taking his hat off. They are ashamed and frightened, and ask Mote not to look. Real people also have full old-world names (like Vesper, Tamsin, Ansel, Sorrel); the fake ones have a single cute name and no surname. Real people age; fake ones never do. The fake villagers adore Whiskers; the real ones won't touch it.
 
 | Villager | | Notes |
 |---|---|---|
@@ -51,13 +71,17 @@ Whiskers keeps the village cosy so Mote stays comfortable while the seal wears t
 | Hettie | fake (weevil) | The missing ingredient: the Hollow can't remember taste |
 | Mayor Pudding | fake | Runs Lantern Night, gives the speech with the gap in it, keeps the town register |
 | Clover & Pea | fake | Twins who finish each other's sentences; at the end, one centipede wearing two children, holding hands |
-| Fen (Fenella Marsh) | real | Fisher at the pond, Ansel's sister. Won't go near the ice |
-| Ida (Ida Lark) | real | Schoolteacher, Vesper's old student. Sometimes calls Mote "Professor" by accident. Greyer every act |
-| Wick (Aldous Wick) | real | The tall silent lamplighter everyone avoids. Keeps the lights on because the dark is where it comes from |
+| Fen (Fenella Marsh) | real | Fisher at the pond, Ansel's sister. Won't go near the ice. Wraps her arms in net as they change |
+| Ida (Ida Lark) | real | Schoolteacher, Vesper's old student. Sometimes calls Mote "Professor" by accident. Greyer every act; gloves on in class |
+| Wick (Aldous Wick) | real | The tall silent lamplighter everyone avoids. Keeps the lights on because the dark is where it comes from. Stops taking his hat off |
 
 ### Clues (never explained; the player puts it together or doesn't)
+Loop hints are spread across the whole world, not just Brambleford. Two running collectibles:
+- **Husks**: empty Mote-shaped shells, like the skins cicadas leave, one or more in every region. The skins of earlier loops.
+- **Notes to Myself**: notes in Mote's handwriting, more desperate the further you go. Some scratched out and rewritten (*don't trust the c—*).
+
 - The town register: only three entries have surnames.
-- Who changes with the corruption tier and who doesn't; who ages and who doesn't.
+- Who hides their changes and who doesn't notice them; who ages and who doesn't.
 - The fake villagers adore Whiskers; the real ones won't touch it.
 - Tally marks scratched on the inside of the empty cottage's door, years of them.
 - Wick's ledger: 41 Lantern Nights, each with the same note, *he came back*.
@@ -65,7 +89,7 @@ Whiskers keeps the village cosy so Mote stays comfortable while the seal wears t
 
 ### Endings: a choice, dark either way, for different reasons
 - **Stay Mote (complicity).** Reseal it by forgetting again. To do it he must take back every memory he restored: Maple forgets Ansel's name again, the song gets its gap back. You keep your friends, knowing what most of them are. The last scene is the first scene: Mote wakes, Whiskers curled by the fire. It says "meow". It doesn't bother with "mrow" any more.
-- **Become Vesper (loss).** Remember everything and kill the Hollow at full power. It works, and everything the Hollow was wearing comes apart, including every fake villager; Bun dissolves partway through a lap of the statue. Only Fen, Ida and Wick are left. The world remembers Vesper Hollowmere now: the hero, and the student who opened the Hollow. A tall, old, real-shaped man in a crater, and the statue finally has his face.
+- **Become Vesper (loss).** Remember everything and kill the Hollow at full power. It works, and everything the Hollow was wearing comes apart, including every fake villager; Bun dissolves partway through a lap of the statue. Only Fen, Ida and Wick are left, and killing the Hollow doesn't undo what it did: they stay half-changed for good. The world remembers Vesper Hollowmere now: the hero, and the student who opened the Hollow. A tall, old, real-shaped man in a crater, and the statue finally has his face.
 - **Possible hidden third:** find all of Sorrel's story and give the cat back. Bittersweet at best.
 
 ## Pillars (chosen)
