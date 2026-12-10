@@ -4,17 +4,22 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { recognize } from './recognizer.js';
+import { Terrain } from './terrain.js';
 
 // =====================================================================
 //  CONFIG
 // =====================================================================
 const ARENA_R = 26;
+const iconPath = pts => 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L');
+const STAR_ICON = iconPath(Array.from({ length: 6 }, (_, k) => { const a = -Math.PI / 2 + (k % 5) * 4 * Math.PI / 5; return [13 + Math.cos(a) * 11, 14 + Math.sin(a) * 11]; }));
+const SPIRAL_ICON = iconPath(Array.from({ length: 48 }, (_, i) => { const t = i / 47, r = 11 * (1 - 0.88 * t), a = t * 2.3 * 2 * Math.PI; return [13 + Math.cos(a) * r, 13 + Math.sin(a) * r]; }));
 const SPELLS = {
   bolt:     { label: 'ARCANE BOLT',     cost: 6,  color: '#8fd8ff', glow: '#3d7bff', icon: 'M4 22 L22 4' },
   fireball: { label: 'FIREBALL',        cost: 20, color: '#ffb347', glow: '#ff4500', icon: 'M3 5 L13 22 L23 5' },
   nova:     { label: 'FROST NOVA',      cost: 28, color: '#c9f6ff', glow: '#3fd7ff', icon: 'M13 3 A10 10 0 1 1 12.9 3' },
   chain:    { label: 'CHAIN LIGHTNING', cost: 32, color: '#f4eaff', glow: '#b05cff', icon: 'M4 4 L22 4 L4 22 L22 22' },
-  meteor:   { label: 'METEOR STORM',    cost: 60, color: '#ff8c5a', glow: '#ff1e00', icon: 'M13 3 L23 21 L3 21 Z' },
+  meteor:   { label: 'METEOR STORM',    cost: 60, color: '#ff8c5a', glow: '#ff1e00', icon: STAR_ICON },
+  ult:      { label: 'SINGULARITY',     cost: 0, ult: true, color: '#ffd0a0', glow: '#ff5a1a', icon: SPIRAL_ICON },
 };
 const isTouch = matchMedia('(pointer: coarse)').matches;
 
@@ -62,7 +67,7 @@ for (let i = 0; i < 3; i++) { // every point light costs per-pixel on all lit su
 }
 function flashLight(pos, color, intensity, dur, dist = 16) {
   let l = lightPool.find(l => l.userData.t <= 0) || lightPool.reduce((a, b) => (a.userData.t < b.userData.t ? a : b));
-  l.position.copy(pos); l.position.y = Math.max(pos.y, 1.5);
+  l.position.copy(pos); l.position.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 1.5);
   l.color.set(color); l.distance = dist;
   l.userData.t = dur; l.userData.dur = dur; l.userData.peak = intensity;
   l.intensity = intensity;
@@ -91,7 +96,7 @@ function makeGroundTextures() {
   const emi = document.createElement('canvas'); emi.width = emi.height = S;
   const e = emi.getContext('2d');
   e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
-  e.translate(S / 2, S / 2);
+  e.translate(S / 2, S / 2); e.scale(60 / 72, 60 / 72); // texture now spans the 72-unit terrain
   e.strokeStyle = '#8a5bff'; e.shadowColor = '#b48bff'; e.shadowBlur = 12;
   const ring = (r, w) => { e.lineWidth = w; e.beginPath(); e.arc(0, 0, r, 0, Math.PI * 2); e.stroke(); };
   ring(490, 5); ring(470, 2); ring(300, 3); ring(285, 1.5); ring(90, 3);
@@ -120,12 +125,11 @@ function makeGroundTextures() {
   return [t1, t2];
 }
 const [groundMap, groundEmi] = makeGroundTextures();
-const groundMat = new THREE.MeshStandardMaterial({ map: groundMap, emissiveMap: groundEmi, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9, metalness: 0.1 });
-const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 4, 96), groundMat);
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
-const outer = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 4, 120, 64), new THREE.MeshStandardMaterial({ color: 0x0c0814, roughness: 1 }));
-outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01;
+const terrain = new Terrain({ size: 72, seg: isTouch ? 120 : 144, map: groundMap, emissiveMap: groundEmi });
+scene.add(terrain.mesh);
+const groundAt = (x, z) => terrain.heightAt(x, z);
+const outer = new THREE.Mesh(new THREE.RingGeometry(34, 120, 64), new THREE.MeshStandardMaterial({ color: 0x0c0814, roughness: 1 }));
+outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02;
 scene.add(outer);
 
 // Pillars with floating crystals
@@ -230,7 +234,7 @@ class Particles {
       const k = i * 3, d = Math.exp(-drag[i] * dt);
       vel[k] *= d; vel[k + 1] = vel[k + 1] * d - grav[i] * dt; vel[k + 2] *= d;
       pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt;
-      if (pos[k + 1] < 0.05) { pos[k + 1] = 0.05; vel[k + 1] *= -0.3; }
+      if (vel[k + 1] < 0 && pos[k + 1] < 3.1) { const gy = terrain.heightAt(pos[k], pos[k + 2]) + 0.05; if (pos[k + 1] < gy) { pos[k + 1] = gy; vel[k + 1] *= -0.3; } }
       const t = l / maxLife[i], f = t < 0.7 ? t / 0.7 : 1;
       col[k] = base[k] * f; col[k + 1] = base[k + 1] * f; col[k + 2] = base[k + 2] * f;
       size[i] = s1[i] + (s0[i] - s1[i]) * t;
@@ -275,13 +279,6 @@ const circleGeo = new THREE.CircleGeometry(1, 32);
 const spikeGeo = new THREE.ConeGeometry(0.35, 2.4, 5);
 const rockGeo = new THREE.DodecahedronGeometry(0.9, 0);
 const addMat = (c, op = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-const radialTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-})();
 // Shared materials for projectiles / meteors / spikes (never disposed)
 const MAT = {
   boltCore: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 6, 10) }),
@@ -309,14 +306,12 @@ const POOL = {
   ring: makePool(() => flat(new THREE.Mesh(ringGeo, addMat(0xffffff)))),
   ringThick: makePool(() => flat(new THREE.Mesh(thickRingGeo, addMat(0xffffff)))),
   sphere: makePool(() => new THREE.Mesh(sphereGeo, addMat(0xffffff))),
-  glow: makePool(() => { const m = flat(new THREE.Mesh(circleGeo, addMat(new THREE.Color(3, 0.7, 0.1)))); m.material.map = radialTex; return m; }),
-  scorch: makePool(() => flat(new THREE.Mesh(circleGeo, new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: radialTex, transparent: true, depthWrite: false })))),
   spike: makePool(() => new THREE.Mesh(spikeGeo, MAT.spike)),
 };
 
-function shockwave(pos, radius, color, dur = 0.45, y = 0.08, thick = 1) {
+function shockwave(pos, radius, color, dur = 0.45, yOff = 0.08, thick = 1) { // yOff: height above the ground
   const m = POOL[thick === 1 ? 'ring' : 'ringThick'].get();
-  m.material.color.copy(color); m.position.set(pos.x, y, pos.z);
+  m.material.color.copy(color); m.position.set(pos.x, groundAt(pos.x, pos.z) + yOff, pos.z);
   addFx(m, dur, (fx, k) => { const e = 1 - Math.pow(1 - k, 3); m.scale.setScalar(0.2 + radius * e); m.material.opacity = 1 - k; });
 }
 function flashSphere(pos, radius, color, dur = 0.3) {
@@ -324,12 +319,7 @@ function flashSphere(pos, radius, color, dur = 0.3) {
   m.material.color.copy(color); m.position.copy(pos);
   addFx(m, dur, (fx, k) => { m.scale.setScalar(radius * (0.3 + 0.9 * Math.pow(k, 0.4))); m.material.opacity = (1 - k) * (1 - k); });
 }
-function scorch(pos, r) {
-  const m = POOL.scorch.get(); m.position.set(pos.x, 0.02, pos.z); m.scale.setScalar(r);
-  const glow = POOL.glow.get(); glow.position.set(pos.x, 0.03, pos.z);
-  addFx(m, 4, (fx, k) => { m.material.opacity = 0.6 * (1 - k); });
-  addFx(glow, 1.6, (fx, k) => { glow.material.opacity = 0.9 * (1 - k); glow.scale.setScalar(r * (0.7 - 0.3 * k)); });
-}
+
 
 // =====================================================================
 //  SCREEN JUICE
@@ -386,6 +376,11 @@ function sfx(type) {
     case 'fizzle': noise(0.25, 1200, 0.12); tone(300, 120, 0.2, 'triangle', 0.06); break;
     case 'die': tone(500, 100, 0.25, 'square', 0.05); break;
     case 'wave': tone(220, 440, 0.6, 'triangle', 0.12); tone(330, 660, 0.7, 'sine', 0.08); break;
+    case 'ultReady': tone(440, 880, 0.5, 'triangle', 0.1); tone(660, 1320, 0.6, 'sine', 0.07); break;
+    case 'ultLaunch': tone(900, 120, 0.6, 'sine', 0.15); noise(0.6, 3000, 0.15, 3); break;
+    case 'ultCharge': tone(38, 150, 3.0, 'sawtooth', 0.14); tone(55, 220, 3.0, 'square', 0.04); break;
+    case 'ultSlam': tone(1200, 80, 0.35, 'sawtooth', 0.12); noise(0.35, 6000, 0.3); break;
+    case 'ultBoom': noise(2.4, 3500, 0.9); tone(75, 18, 2.0, 'sine', 0.9); tone(150, 30, 1.2, 'square', 0.12); break;
   }
 }
 
@@ -394,7 +389,7 @@ function sfx(type) {
 // =====================================================================
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), facing: 0, hp: 100, maxHp: 100, mp: 100, maxMp: 100,
-  iframes: 0, castAnim: 0, flash: 0, dead: false,
+  iframes: 0, castAnim: 0, flash: 0, dead: false, ult: 0,
 };
 const wizard = new THREE.Group();
 const staffTip = new THREE.Object3D();
@@ -472,14 +467,14 @@ function makeEnemy(type, x, z) {
     core.position.z = 0.65; g.add(core); g.userData.core = core;
   }
   const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
-  g.position.set(x, T.y, z);
+  g.position.set(x, groundAt(x, z) + T.y, z);
   scene.add(g);
   const wave = state.wave;
   const e = {
     type, T, mesh: g, body, mat, shell, pos: g.position, vel: new THREE.Vector3(),
     hp: T.hp * (1 + 0.1 * (wave - 1)), maxHp: T.hp * (1 + 0.1 * (wave - 1)), radius: r,
     speed: T.speed * (1 + 0.025 * (wave - 1)), flash: 0, frozen: 0, slow: 0, dead: false, spawnT: 0,
-    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
+    shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
   };
   enemies.push(e);
   return e;
@@ -493,16 +488,25 @@ function spawnPortal(type) {
     x = Math.cos(a) * r; z = Math.sin(a) * r; tries++;
   } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 9 && tries < 20);
   const m = POOL.ring.get();
-  m.material.color.setRGB(3, 0.4, 5); m.material.opacity = 0.9; m.scale.setScalar(0.01); m.position.set(x, 0.06, z);
+  m.material.color.setRGB(3, 0.4, 5); m.material.opacity = 0.9; m.scale.setScalar(0.01); m.position.set(x, groundAt(x, z) + 0.06, z);
   const s = TYPES[type].radius * 1.8;
   const p = { type, x, z, t: 0, dur: 0.9, mesh: m, s };
   portals.push(p);
+}
+
+// Ultimate charge fills from damage dealt (~700 damage for a full bar).
+const ULT_PER_DMG = 100 / 700;
+function chargeUlt(amt) {
+  const was = player.ult;
+  player.ult = Math.min(100, player.ult + amt * ULT_PER_DMG);
+  if (was < 100 && player.ult >= 100) { showCastName('ULTIMATE READY', '#ffd0a0', '#ff5a1a'); sfx('ultReady'); }
 }
 
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
   if (e.frozen > 0) amt *= 1.25; // shatter bonus
   e.hp -= amt; e.flash = 0.09;
+  if (!opts.noUlt && !player.dead) chargeUlt(amt);
   const c = opts.numColor || '#fff';
   popNumber(e.pos, Math.round(amt), c, amt >= 60);
   if (opts.knock) {
@@ -562,7 +566,7 @@ function castBolt(target, fallbackDir) {
   dist = Math.min(dist, BOLT.maxRange);
   faceTowards(dir);
   const start = player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(dir, 0.9);
-  const land = player.pos.clone().addScaledVector(dir, dist).setY(0.3);
+  const land = player.pos.clone().addScaledVector(dir, dist); land.y = groundAt(land.x, land.z) + 0.3;
   const travel = Math.max(0.08, start.distanceTo(land) / BOLT.speed);
   const mesh = new THREE.Group();
   const core = new THREE.Mesh(sphereGeo, MAT.boltCore);
@@ -573,13 +577,14 @@ function castBolt(target, fallbackDir) {
   flashLight(start, 0x6fb3ff, 12, 0.15);
   // Landing marker: a ring that closes in on the target as the bolt arrives
   const mark = POOL.ring.get();
-  mark.material.color.setRGB(1, 2, 5); mark.position.set(land.x, 0.06, land.z);
+  mark.material.color.setRGB(1, 2, 5); mark.position.set(land.x, land.y - 0.24, land.z);
   addFx(mark, travel, (fx, k) => { mark.scale.setScalar(BOLT.popR * (1.6 - 0.9 * k)); mark.material.opacity = 0.35 + 0.5 * k; });
   const pop = (p) => {
     for (const e of enemies) {
       if (e.dead) continue;
       if (Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < BOLT.popR + e.radius) damage(e, BOLT.popDmg, { knock: 6, from: p, numColor: '#9fdcff', pal: PAL.arcane });
     }
+    terrain.deform(p.x, p.z, 1.1, 0.18, { heat: 0.3, scorch: 0.5 });
     P.burst(p, 45, 11, PAL.arcane, 0.45, 0.4, { up: 1.2 });
     shockwave(p, BOLT.popR * 1.6, new THREE.Color(1.2, 2.2, 5), 0.3);
     flashSphere(tmpV.set(p.x, 0.6, p.z), 1.2, new THREE.Color(0.6, 1.2, 3), 0.18);
@@ -594,7 +599,7 @@ function castBolt(target, fallbackDir) {
       this.hit.add(e);
       damage(e, BOLT.dmg, { knock: 7, from: this.pos, numColor: '#9fdcff', pal: PAL.arcane });
       P.burst(this.pos, 30, 10, PAL.arcane, 0.4, 0.35);
-      shockwave(e.pos, 1.8, new THREE.Color(1, 2, 5), 0.25, e.pos.y);
+      shockwave(e.pos, 1.8, new THREE.Color(1, 2, 5), 0.25, e.T.y);
       sfx('hit'); hitstop(0.025);
       if (this.hit.size >= BOLT.pierce) { pop(this.pos); return true; }
       return false;
@@ -604,8 +609,8 @@ function castBolt(target, fallbackDir) {
   sfx('bolt');
 }
 
-function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347') {
-  const p = pos.clone(); p.y = Math.max(0.6, p.y);
+function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347', crater = null) {
+  const p = pos.clone(); p.y = Math.max(groundAt(p.x, p.z) + 0.6, p.y);
   for (const e of enemies) {
     if (e.dead) continue;
     const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
@@ -619,13 +624,17 @@ function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347') {
   P.burst(p, Math.round(30 * big), 7, [[5, 3.5, 1.5]], 0.8, 0.3, { up: 1, drag: 4 });
   // Rising embers
   P.burst(p, Math.round(40 * big), 4, pal, 0.25, 2.0, { up: 2, lift: 4, drag: 0.8, spread: radius });
-  scorch(p, radius * 0.75);
+  if (crater) {
+    terrain.deform(p.x, p.z, crater.r, crater.depth, { rim: crater.rim, heat: crater.heat, scorch: 1 });
+    throwDebris(p, crater.debris ?? 6, 9, 0.6, true);
+  }
   flashLight(p, 0xff6a1a, 75 * big, 0.5, 22);
   shake(0.55 * big); hitstop(0.07 * big); juice.fovKick = Math.max(juice.fovKick, 4 * big);
   screenFlash('rgba(255,140,40,1)', 0.12 * big);
   sfx('boom'); vibrate(40);
 }
 
+const FIREBALL_CRATER = { r: 2.6, depth: 0.7, rim: 0.25, heat: 0.85, debris: 7 };
 function castFireball() {
   const target = nearestEnemy(player.pos, 40);
   const dir = target ? tmpV.subVectors(target.pos, player.pos).setY(0).normalize().clone()
@@ -653,13 +662,13 @@ function castFireball() {
     steer(dt) {
       // accelerate and home towards target
       const goal = this.target && !this.target.dead ? tmpV.copy(this.target.pos) : tmpV.copy(this.pos).add(this.vel);
-      const want = goal.sub(this.pos); want.y = (this.target && !this.target.dead) ? want.y : -this.pos.y + 0.6;
+      const want = goal.sub(this.pos); want.y = (this.target && !this.target.dead) ? want.y : groundAt(this.pos.x, this.pos.z) + 0.6 - this.pos.y;
       want.normalize().multiplyScalar(Math.min(32, 8 + this.age * 45));
       this.vel.lerp(want, Math.min(1, dt * 6));
     },
-    onEnemy() { explode(this.pos, 4, 60, PAL.fire, 1); return true; },
-    onGround() { explode(this.pos, 4, 60, PAL.fire, 1); },
-    onExpire() { explode(this.pos, 4, 60, PAL.fire, 1); },
+    onEnemy() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); return true; },
+    onGround() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); },
+    onExpire() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); },
   });
   sfx('fireball');
 }
@@ -670,7 +679,8 @@ function castNova() {
   shockwave(c, R, new THREE.Color(2, 5, 8), 0.5, 0.1, 2);
   shockwave(c, R * 0.75, new THREE.Color(4, 7, 9), 0.4, 0.4);
   shockwave(c, R * 1.15, new THREE.Color(0.8, 2, 5), 0.7, 0.06);
-  flashSphere(c.clone().setY(1), 2.6, new THREE.Color(0.6, 1.4, 2.4), 0.25);
+  terrain.chill(c.x, c.z, R * 1.1, 1);
+  flashSphere(c.clone().add(new THREE.Vector3(0, 1, 0)), 2.6, new THREE.Color(0.6, 1.4, 2.4), 0.25);
   // Cold mist ring
   for (let i = 0; i < 220; i++) {
     const a = Math.random() * Math.PI * 2, s = 14 + Math.random() * 10;
@@ -684,7 +694,8 @@ function castNova() {
       const a = (i / n) * Math.PI * 2 + ring * 0.3 + Math.random() * 0.2;
       const s = POOL.spike.get();
       const x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
-      s.position.set(x, 0, z);
+      const gy = groundAt(x, z);
+      s.position.set(x, gy, z);
       s.rotation.set((Math.random() - .5) * 0.6, 0, (Math.random() - .5) * 0.6);
       const h = 0.6 + Math.random() * 0.8 - ring * 0.12, delay = ring * 0.07;
       addFx(s, 0.95 + delay, fx => {
@@ -693,9 +704,9 @@ function castNova() {
         s.visible = true;
         const up = Math.min(1, tt / 0.08);
         s.scale.set(1, Math.max(0.01, h * (1 - Math.pow(1 - up, 3))), 1);
-        s.position.y = s.scale.y;
+        s.position.y = gy + s.scale.y;
       }, () => {
-        tmpV.set(x, 1, z);
+        tmpV.set(x, gy + 1, z);
         P.burst(tmpV, 4, 7, PAL.ice, 0.3, 0.6, { up: 1.5, grav: 14, drag: 1 });
       });
     }
@@ -783,7 +794,8 @@ function castChain() {
     for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;
       const p = player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 4, 0, Math.sin(a) * 4));
-      lightningBolt(p.clone().setY(22), p, 0.35, 2.5);
+      lightningBolt(p.clone().add(new THREE.Vector3(0, 22, 0)), p, 0.35, 2.5);
+      terrain.deform(p.x, p.z, 0.9, 0.3, { heat: 0.55, scorch: 0.8 });
       shockwave(p, 3, new THREE.Color(3, 2, 8), 0.3);
     }
   }
@@ -792,17 +804,18 @@ function castChain() {
     hit.add(cur);
     const target = cur, src = from.clone(), d = dmg;
     setTimeout(() => {
-      const to = target.pos.clone(); to.y = Math.max(0.8, to.y);
+      const to = target.pos.clone(); to.y = Math.max(groundAt(to.x, to.z) + 0.8, to.y);
       lightningBolt(src, to, 0.4, 1.4);
-      lightningBolt(to.clone().setY(24).add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 4)), to, 0.35, 3); // sky strike
+      lightningBolt(to.clone().add(new THREE.Vector3(0, 24, 0)).add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 4)), to, 0.35, 3); // sky strike
       flashSphere(to, 1.3, new THREE.Color(1.5, 1, 3), 0.18);
+      terrain.deform(to.x, to.z, 0.9, 0.3, { heat: 0.55, scorch: 0.8 });
       shockwave(to, 3.4, new THREE.Color(1.2, 0.6, 3), 0.3);
       P.burst(to, 45, 14, PAL.bolt, 0.4, 0.4, { up: 1.2 });
       flashLight(to, 0xb48bff, 48, 0.25, 18);
       if (!target.dead) { damage(target, d, { knock: 4, from: src, numColor: '#e6d6ff', pal: PAL.bolt }); target.slow = Math.max(target.slow, 1); }
       shake(0.22); hitstop(0.035); vibrate(15);
     }, delay);
-    from = cur.pos.clone(); from.y = Math.max(0.8, from.y);
+    from = cur.pos.clone(); from.y = Math.max(groundAt(from.x, from.z) + 0.8, from.y);
     delay += 70; dmg *= 0.8;
     cur = nearestEnemy(from, 9, hit);
   }
@@ -826,8 +839,8 @@ function castMeteor() {
   }
   pts.forEach((t, i) => {
     setTimeout(() => {
-      const goal = t.pos.clone().setY(0);
-      goal.x += (Math.random() - .5) * 1.2; goal.z += (Math.random() - .5) * 1.2;
+      const goal = t.pos.clone();
+      goal.x += (Math.random() - .5) * 1.2; goal.z += (Math.random() - .5) * 1.2; goal.y = groundAt(goal.x, goal.z);
       const start = goal.clone().add(new THREE.Vector3(-9 + Math.random() * 4, 30, -12 + Math.random() * 4));
       const rock = new THREE.Group();
       const core = new THREE.Mesh(rockGeo, MAT.rock);
@@ -835,7 +848,7 @@ function castMeteor() {
       rock.add(core, aura); rock.position.copy(start);
       // Ground target marker
       const mark = POOL.ring.get();
-      mark.material.color.setRGB(4, 0.6, 0.1); mark.position.set(goal.x, 0.07, goal.z);
+      mark.material.color.setRGB(4, 0.6, 0.1); mark.position.set(goal.x, goal.y + 0.07, goal.z);
       const dur = 0.55;
       addFx(mark, dur, (fx, k) => { mark.scale.setScalar(3.2 * (1 - k * 0.6)); mark.material.opacity = 0.4 + 0.6 * k; });
       addFx(rock, dur, (fx, k) => {
@@ -848,16 +861,236 @@ function castMeteor() {
             (Math.random() - .5) * 3, 2 + Math.random() * 3, (Math.random() - .5) * 3, c[0], c[1], c[2], 0.8 + Math.random() * 0.6, 0.5, { drag: 2.5, sizeEnd: 0.2 });
         }
       }, () => {
-        explode(goal, 3.2, 50, PAL.fire, 0.85, '#ff8c5a');
+        explode(goal, 3.2, 50, PAL.fire, 0.85, '#ff8c5a', { r: 2.8, depth: 1.0, rim: 0.35, heat: 0.95, debris: 8 });
         // debris
-        P.burst(goal.clone().setY(0.5), 30, 14, [[1.2, 0.5, 0.3], [2, 0.6, 0.2]], 0.35, 1.2, { up: 2.5, grav: 25, drag: 0.5 });
+        P.burst(goal.clone().add(new THREE.Vector3(0, 0.5, 0)), 30, 14, [[1.2, 0.5, 0.3], [2, 0.6, 0.2]], 0.35, 1.2, { up: 2.5, grav: 25, drag: 0.5 });
       });
     }, 120 + i * 110);
   });
   sfx('meteor');
 }
 
-const CASTS = { bolt: castBolt, fireball: castFireball, nova: castNova, chain: castChain, meteor: castMeteor };
+// =====================================================================
+//  DEBRIS: rock chunks torn out of the terrain (one instanced draw call)
+// =====================================================================
+const DEBRIS_MAX = 260;
+const debrisMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.32, 0),
+  new THREE.MeshStandardMaterial({ color: 0x5a4642, roughness: 0.9, flatShading: true }), DEBRIS_MAX);
+debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+debrisMesh.setColorAt(0, new THREE.Color(1, 1, 1)); debrisMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+debrisMesh.count = 0; debrisMesh.frustumCulled = false;
+scene.add(debrisMesh);
+const debris = [];
+const dummy = new THREE.Object3D(), HOT_ROCK = new THREE.Color(2.2, 0.9, 0.45), COLD_ROCK = new THREE.Color(1, 1, 1);
+function addDebris(o) {
+  if (debris.length >= DEBRIS_MAX) debris.shift();
+  o.t = 0; o.rx = Math.random() * 6; o.spin = (Math.random() - .5) * 12; o.s0 = o.s;
+  debris.push(o); return o;
+}
+// Ballistic chunks flung out of an impact
+function throwDebris(p, n, speed, size, hot) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = speed * (0.4 + Math.random() * 0.8);
+    addDebris({ mode: 'fly', hot, life: 2.2 + Math.random(), s: size * (0.6 + Math.random() * 0.8),
+      p: new THREE.Vector3(p.x, groundAt(p.x, p.z) + 0.4, p.z),
+      v: new THREE.Vector3(Math.cos(a) * sp, sp * (0.8 + Math.random() * 0.9), Math.sin(a) * sp) });
+  }
+}
+function updateDebris(dt) {
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i]; d.t += dt;
+    let dead = false;
+    if (d.mode === 'orb') { // curve up into a moving target, accelerating
+      const k = Math.min(1, d.t / d.dur), e = k * k, a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c = e * e, T = d.target;
+      d.p.set(a * d.p0.x + b * d.c.x + c * T.x, a * d.p0.y + b * d.c.y + c * T.y, a * d.p0.z + b * d.c.z + c * T.z);
+      d.s = d.s0 * (1 - 0.6 * e);
+      d.hot = k > 0.55;
+      if (k >= 1) { d.onArrive?.(d); dead = true; }
+    } else {
+      d.v.y -= 24 * dt; d.p.addScaledVector(d.v, dt);
+      const gy = groundAt(d.p.x, d.p.z) + d.s * 0.5;
+      if (d.p.y < gy) { d.p.y = gy; if (d.v.y < -4) { d.v.y *= -0.3; d.v.x *= 0.6; d.v.z *= 0.6; } else d.v.set(0, 0, 0); }
+      if (d.t > d.life) dead = true;
+      if (d.t > 1.2) d.hot = false;
+    }
+    if (d.hot && Math.random() < 0.6) { const c = PAL.fire[(Math.random() * 4) | 0]; P.spawn(d.p.x, d.p.y, d.p.z, (Math.random() - .5), 1 + Math.random(), (Math.random() - .5), c[0], c[1], c[2], 0.35 + d.s * 0.5, 0.35); }
+    if (dead) debris.splice(i, 1);
+  }
+  for (let i = 0; i < debris.length; i++) {
+    const d = debris[i]; d.rx += d.spin * dt;
+    const fade = d.mode === 'fly' ? Math.min(1, (d.life - d.t) / 0.4) : 1;
+    dummy.position.copy(d.p); dummy.rotation.set(d.rx, d.rx * 0.7, d.rx * 0.3); dummy.scale.setScalar(Math.max(0.001, d.s * fade));
+    dummy.updateMatrix(); debrisMesh.setMatrixAt(i, dummy.matrix);
+    debrisMesh.setColorAt(i, d.hot ? HOT_ROCK : COLD_ROCK);
+  }
+  debrisMesh.count = debris.length;
+  if (debris.length) {
+    debrisMesh.instanceMatrix.addUpdateRange(0, debris.length * 16); debrisMesh.instanceMatrix.needsUpdate = true;
+    debrisMesh.instanceColor.addUpdateRange(0, debris.length * 3); debrisMesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// =====================================================================
+//  ULTIMATE: SINGULARITY
+//  A gravity orb shoots up from the mage, tears the ground up into itself,
+//  the gravity crushes the rock into a white-hot magma sphere, and it slams
+//  down into a massive crater of molten rock.
+// =====================================================================
+const magmaMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uHeat: { value: 0 } },
+  vertexShader: `uniform float uTime; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+    void main(){ vP = position;
+      vec3 p = position + normal * (sin(position.x * 5.0 + uTime * 3.0) * sin(position.y * 4.0 - uTime * 2.0) * 0.05);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uTime; uniform float uHeat; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+    float n3(vec3 p){ return sin(p.x * 4.1 + uTime * 1.3) * sin(p.y * 3.7 - uTime * 0.9) * sin(p.z * 4.3 + uTime * 1.1); }
+    void main(){
+      float n = n3(vP) + 0.5 * n3(vP * 2.3 + 3.0) + 0.25 * n3(vP * 5.1 - 1.0);
+      float cracks = smoothstep(0.55 - uHeat * 0.75, 0.75, n * 0.5 + 0.5);
+      vec3 hot = mix(vec3(2.4, 0.35, 0.04), vec3(6.0, 2.4, 0.5), uHeat);
+      hot = mix(hot, vec3(9.0, 7.0, 4.5), smoothstep(0.8, 1.0, uHeat));
+      vec3 col = mix(vec3(0.06, 0.035, 0.03), hot, cracks);
+      float fr = pow(1.0 - max(dot(vN, vV), 0.0), 2.5);
+      gl_FragColor = vec4(col + hot * fr * (0.3 + uHeat), 1.0);
+    }`,
+});
+const magmaGeo = new THREE.IcosahedronGeometry(1, 3);
+MAT.void = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const ULT = { launch: 0.55, gather: 2.6, heat: 0.75, slam: 0.26, chunks: 90, pullR: 7, craterR: 10, craterDepth: 3.2, blastR: 12, dmg: 240 };
+
+function pickUltTarget() {
+  // Densest group of enemies within reach; otherwise in front of the mage.
+  let best = null, bestN = 0;
+  for (const e of enemies) {
+    if (e.dead || e.pos.distanceTo(player.pos) > 22) continue;
+    let n = 0; for (const o of enemies) if (!o.dead && o.pos.distanceTo(e.pos) < 7) n++;
+    if (n > bestN) { bestN = n; best = e; }
+  }
+  const p = best ? best.pos.clone() : player.pos.clone().add(new THREE.Vector3(Math.sin(player.facing) * 9, 0, Math.cos(player.facing) * 9));
+  const r = Math.hypot(p.x, p.z); if (r > ARENA_R - 2) p.multiplyScalar((ARENA_R - 2) / r);
+  p.y = groundAt(p.x, p.z);
+  return p;
+}
+
+function castSingularity() {
+  const target = pickUltTarget();
+  const orb = new THREE.Group();
+  const core = new THREE.Mesh(sphereGeo, MAT.void); core.scale.setScalar(0.35);
+  const halo = new THREE.Mesh(ringGeo, addMat(new THREE.Color(2.4, 0.7, 6), 0.95));
+  const halo2 = new THREE.Mesh(thickRingGeo, addMat(new THREE.Color(0.8, 0.2, 2.2), 0.5));
+  const magma = new THREE.Mesh(magmaGeo, magmaMat); magma.visible = false;
+  orb.add(magma, core, halo, halo2);
+  const start = tipWorld();
+  const hover = new THREE.Vector3(target.x + (player.pos.x - target.x) * 0.15, target.y + 11, target.z + (player.pos.z - target.z) * 0.15);
+  const impactAt = target.clone();
+  let magmaR = 0, absorbed = 0, spawnAcc = 0, chargePlayed = false, slamPlayed = false;
+  const tG = ULT.launch, tH = tG + ULT.gather, tS = tH + ULT.heat, tEnd = tS + ULT.slam;
+  player.castAnim = 0.6;
+  sfx('ultLaunch'); screenFlash('rgba(120,40,255,1)', 0.15);
+  addFx(orb, tEnd, (fx) => {
+    const t = fx.t, dt = fx.dt;
+    magmaMat.uniforms.uTime.value = time;
+    halo.quaternion.copy(camera.quaternion); halo2.quaternion.copy(camera.quaternion);
+    const pulse = 1 + Math.sin(t * 22) * 0.08;
+    if (t < tG) { // ---- launch: orb streaks up from the staff
+      const k = t / tG, e = 1 - Math.pow(1 - k, 3);
+      orb.position.lerpVectors(start, hover, e); orb.position.y += Math.sin(k * Math.PI) * 2;
+      halo.scale.setScalar(0.7 * pulse); halo2.scale.setScalar(0.01);
+      for (let i = 0; i < 4; i++) { const c = PAL.void[(Math.random() * 3) | 0]; P.spawn(orb.position.x, orb.position.y, orb.position.z, (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, c[0], c[1], c[2], 0.45, 0.4); }
+    } else if (t < tH) { // ---- gather: tear the ground up into the orb
+      const k = (t - tG) / ULT.gather;
+      if (!chargePlayed) { chargePlayed = true; sfx('ultCharge'); }
+      orb.position.copy(hover); orb.position.y += Math.sin(t * 3) * 0.25;
+      const hs = 1.2 + magmaR * 1.25;
+      halo.scale.setScalar(hs * pulse); halo2.scale.setScalar(hs * 1.6 * (1 + Math.sin(t * 9) * 0.05));
+      halo.rotation.z += dt * 3;
+      // the area under the orb slowly sinks as it is pulled up
+      terrain.deform(target.x, target.z, ULT.pullR, 1.1 * dt / ULT.gather, { scorch: 0.15 * dt });
+      spawnAcc += dt * ULT.chunks / ULT.gather;
+      while (spawnAcc >= 1) {
+        spawnAcc--;
+        const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * ULT.pullR, x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r, gy = groundAt(x, z);
+        terrain.deform(x, z, 0.9 + Math.random() * 0.6, 0.22, { scorch: 0.3 });
+        const p0 = new THREE.Vector3(x, gy + 0.2, z);
+        const swirl = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(4 + Math.random() * 3);
+        addDebris({ mode: 'orb', s: 0.5 + Math.random() * 0.9, p: p0.clone(), p0,
+          c: new THREE.Vector3(x + swirl.x, gy + 4 + Math.random() * 4, z + swirl.z), target: orb.position, dur: 0.8 + Math.random() * 0.6,
+          onArrive() { absorbed++; magmaR = 0.35 + 2.6 * Math.sqrt(absorbed / ULT.chunks); P.burst(orb.position, 6, 5, PAL.fire, 0.4, 0.3); } });
+        P.burst(p0, 6, 4, [[0.9, 0.7, 0.6], [0.6, 0.45, 0.4]], 0.4, 0.8, { up: 2.5, lift: 3 });
+      }
+      // dust streams rising toward the orb
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = ULT.pullR * Math.random(), x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r;
+        const c = PAL.void[(Math.random() * 3) | 0];
+        P.spawn(x, groundAt(x, z) + 0.2, z, (orb.position.x - x) * 0.25, 6 + Math.random() * 4, (orb.position.z - z) * 0.25, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.3, 1.2, { drag: 0.3 });
+      }
+      // gravity drags enemies toward the centre
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const dx = target.x - e.pos.x, dz = target.z - e.pos.z, d = Math.hypot(dx, dz);
+        if (d < 16 && d > 0.8) { const f = (1 - d / 16) * (14 + 30 * k) * dt / (e.type === 'brute' ? 2 : 1); e.vel.x += dx / d * f; e.vel.z += dz / d * f; }
+      }
+      if (absorbed > 0) { magma.visible = true; magma.scale.setScalar(magmaR); core.scale.setScalar(Math.max(0.01, 0.35 * (1 - absorbed / ULT.chunks))); }
+      magmaMat.uniforms.uHeat.value = 0.1 + 0.4 * k;
+      juice.shake = Math.max(juice.shake, 0.12 + 0.25 * k);
+      if (Math.random() < 0.3) flashLight(orb.position, 0x9a5bff, 20 + 40 * k, 0.15, 18);
+    } else if (t < tS) { // ---- superheat: gravity crushes it white-hot
+      const k = (t - tH) / ULT.heat;
+      orb.position.copy(hover);
+      magma.visible = true; core.visible = false;
+      magmaR = Math.max(magmaR, 2.0);
+      magma.scale.setScalar(magmaR * (1 + Math.sin(t * 45) * 0.04 * (1 + k)));
+      magmaMat.uniforms.uHeat.value = 0.5 + 0.5 * k;
+      halo.scale.setScalar(magmaR * (1.35 - 0.3 * k) * pulse); halo2.scale.setScalar(magmaR * (2 - 0.8 * k));
+      halo.material.color.setRGB(2.4 + 4 * k, 0.7 + 1.5 * k, 6 - 5 * k);
+      juice.shake = Math.max(juice.shake, 0.35 + 0.45 * k);
+      flashLight(orb.position, 0xff7a2a, 60 + 120 * k, 0.12, 26);
+      for (let i = 0; i < 5; i++) { const c = PAL.fire[(Math.random() * 4) | 0], a = Math.random() * 6.28, b = Math.acos(2 * Math.random() - 1), r = magmaR;
+        P.spawn(orb.position.x + Math.sin(b) * Math.cos(a) * r, orb.position.y + Math.cos(b) * r, orb.position.z + Math.sin(b) * Math.sin(a) * r, Math.sin(b) * Math.cos(a) * 4, Math.cos(b) * 4, Math.sin(b) * Math.sin(a) * 4, c[0], c[1], c[2], 0.5, 0.5); }
+      if (k > 0.7) juice.slowmo = Math.max(juice.slowmo, 0.05);
+    } else { // ---- slam
+      const k = (t - tS) / ULT.slam;
+      if (!slamPlayed) { slamPlayed = true; sfx('ultSlam'); }
+      orb.position.lerpVectors(hover, impactAt, k * k * k);
+      halo.visible = halo2.visible = false;
+      for (let i = 0; i < 10; i++) { const c = PAL.fire[(Math.random() * 4) | 0]; P.spawn(orb.position.x + (Math.random() - .5) * magmaR, orb.position.y + magmaR * 0.6, orb.position.z + (Math.random() - .5) * magmaR, 0, 6, 0, c[0], c[1], c[2], 0.9, 0.4); }
+    }
+  }, () => {
+    halo.material.dispose(); halo2.material.dispose();
+    singularityImpact(impactAt);
+  });
+}
+
+function singularityImpact(p) {
+  const { craterR, craterDepth, blastR, dmg } = ULT;
+  terrain.deform(p.x, p.z, craterR, craterDepth, { rim: 1.3, heat: 1, heatR: craterR * 1.1, scorch: 1 });
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+    if (d < blastR + e.radius) damage(e, dmg * (1 - 0.5 * d / (blastR + e.radius)), { knock: 34, from: p, numColor: '#ffd36b', pal: PAL.fire, noUlt: true });
+  }
+  const up = (y) => new THREE.Vector3(p.x, p.y + y, p.z);
+  flashSphere(up(2), craterR * 0.95, new THREE.Color(3, 1.2, 0.3), 0.55);
+  flashSphere(up(1), craterR * 0.45, new THREE.Color(6, 5, 3.5), 0.25);
+  // pillar of fire
+  const pillar = POOL.sphere.get(); pillar.material.color.setRGB(4, 1.6, 0.4); pillar.position.copy(up(0));
+  addFx(pillar, 0.7, (fx, k) => { pillar.scale.set(2.2 * (1 - k * 0.6), 30 * Math.sqrt(k + 0.05), 2.2 * (1 - k * 0.6)); pillar.material.opacity = (1 - k) * 0.9; });
+  shockwave(p, craterR * 3, new THREE.Color(4, 1.3, 0.2), 1.0, 0.15, 2);
+  shockwave(p, craterR * 2, new THREE.Color(6, 3, 1), 0.6, 0.3);
+  shockwave(p, craterR * 4.5, new THREE.Color(1.5, 0.5, 0.1), 1.4, 0.1);
+  P.burst(up(1), 500, 34, PAL.fire, 0.9, 1.2, { up: 1.4, grav: 7, drag: 2, spread: 2 });
+  P.burst(up(1), 120, 12, [[8, 6, 3]], 1.2, 0.4, { up: 1, drag: 4 });
+  P.burst(up(0.5), 160, 6, PAL.fire, 0.3, 3, { up: 2, lift: 5, drag: 0.6, spread: craterR * 1.5 });
+  throwDebris(p, 80, 20, 0.9, true);
+  for (let i = 0; i < 3; i++) flashLight(up(3 + i * 2), 0xff6a1a, 320, 1.2, 40);
+  juice.hitstopCd = 0; hitstop(0.12);
+  shake(1.6); juice.fovKick = 11;
+  screenFlash('rgba(255,235,200,1)', 0.75);
+  sfx('ultBoom'); vibrate([80, 40, 160]);
+}
+
+const CASTS = { bolt: castBolt, fireball: castFireball, nova: castNova, chain: castChain, meteor: castMeteor, ult: castSingularity };
 
 // =====================================================================
 //  INPUT: joystick + rune drawing
@@ -919,11 +1152,10 @@ function showCastName(text, color, glow) {
 }
 
 const raycaster = new THREE.Raycaster();
-const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function screenToGround(x, y) {
   raycaster.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   const p = new THREE.Vector3();
-  return raycaster.ray.intersectPlane(groundPlane, p) ? p : null;
+  return terrain.raycast(raycaster.ray, p);
 }
 
 function finishStroke(cancelled) {
@@ -938,6 +1170,18 @@ function finishStroke(cancelled) {
     return;
   }
   const spell = SPELLS[res.name];
+  if (spell.ult) {
+    if (player.ult < 100) {
+      fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
+      showCastName(`ULTIMATE ${Math.floor(player.ult)}%`, '#c9a0ff', '#5a2e9a'); sfx('fizzle');
+      return;
+    }
+    player.ult = 0;
+    fading.push({ pts, t: 0, color: spell.color, glow: spell.glow, cast: true });
+    showCastName(spell.label, spell.color, spell.glow);
+    castSingularity();
+    return;
+  }
   if (player.mp < spell.cost) {
     fading.push({ pts, t: 0, color: '#555', glow: '#222' });
     showCastName('NOT ENOUGH MANA', '#8aa0ff', '#2233aa'); sfx('fizzle');
@@ -990,7 +1234,7 @@ function hurtPlayer(amt, from) {
   player.hp -= amt; player.iframes = 0.7; player.flash = 0.25;
   vignA = 1; shake(0.5); hitstop(0.05); sfx('hurt'); vibrate(60);
   if (from) { const d = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize(); player.vel.addScaledVector(d, 10); }
-  P.burst(player.pos.clone().setY(1.2), 30, 8, PAL.blood, 0.4, 0.5);
+  P.burst(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 30, 8, PAL.blood, 0.4, 0.5);
   if (player.hp <= 0) {
     player.hp = 0; player.dead = true; state.mode = 'over';
     juice.slowmo = 1.5;
@@ -1007,7 +1251,7 @@ function hurtPlayer(amt, from) {
 //  HUD
 // =====================================================================
 function svgIcon(k) { const s = SPELLS[k]; return `<svg viewBox="0 0 26 26"><path d="${s.icon}" stroke="${s.glow}" style="filter:drop-shadow(0 0 3px ${s.glow})"/><path d="${s.icon}" stroke="${s.color}" stroke-width="1.4"/></svg>`; }
-function legendHTML() { return Object.keys(SPELLS).map(k => `<div class="sp" data-k="${k}">${svgIcon(k)}${SPELLS[k].label.split(' ').pop()}<b>${SPELLS[k].cost}</b></div>`).join(''); }
+function legendHTML() { return Object.keys(SPELLS).map(k => `<div class="sp${SPELLS[k].ult ? ' ult' : ''}" data-k="${k}">${SPELLS[k].ult ? '<i class="fill"></i>' : ''}${svgIcon(k)}${SPELLS[k].ult ? 'ULT' : SPELLS[k].label.split(' ').pop()}<b>${SPELLS[k].ult ? 'spiral' : SPELLS[k].cost}</b></div>`).join(''); }
 document.getElementById('legend').innerHTML = legendHTML();
 document.getElementById('startLegend').innerHTML = legendHTML();
 const legendEls = [...document.querySelectorAll('#legend .sp')];
@@ -1047,6 +1291,7 @@ let time = 0;
 const camTarget = new THREE.Vector3();
 const ORB_IDLE = new THREE.Color(2, 3.5, 8);
 const want = new THREE.Vector3();
+const toPlayer = new THREE.Vector3();
 
 function update(dtReal) {
   // time scaling: hitstop + slow motion
@@ -1071,6 +1316,7 @@ function update(dtReal) {
     player.pos.addScaledVector(player.vel, dt);
     const r = Math.hypot(player.pos.x, player.pos.z);
     if (r > ARENA_R) { player.pos.x *= ARENA_R / r; player.pos.z *= ARENA_R / r; }
+    player.pos.y = groundAt(player.pos.x, player.pos.z);
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
     player.hp = Math.min(player.maxHp, player.hp + dt * 0.8);
@@ -1080,7 +1326,7 @@ function update(dtReal) {
   // wizard animation
   wizard.position.copy(player.pos);
   const moving = player.vel.length() / 7.5;
-  wizard.position.y = Math.abs(Math.sin(time * 10)) * 0.12 * moving;
+  wizard.position.y = player.pos.y + Math.abs(Math.sin(time * 10)) * 0.12 * moving;
   let dRot = player.facing - wizard.rotation.y;
   dRot = Math.atan2(Math.sin(dRot), Math.cos(dRot));
   wizard.rotation.y += dRot * Math.min(1, dt * 14);
@@ -1116,7 +1362,7 @@ function update(dtReal) {
     const p = portals[i]; p.t += dt;
     const k = p.t / p.dur;
     p.mesh.scale.setScalar(p.s * Math.min(1, k * 2)); p.mesh.rotation.z += dt * 4;
-    if (Math.random() < 0.7) { const a = Math.random() * 6.28; P.spawn(p.x + Math.cos(a) * p.s, 0.1, p.z + Math.sin(a) * p.s, 0, 3 + Math.random() * 3, 0, ...PAL.void[(Math.random() * 3) | 0], 0.3, 0.5, { drag: 1 }); }
+    if (Math.random() < 0.7) { const a = Math.random() * 6.28; P.spawn(p.x + Math.cos(a) * p.s, groundAt(p.x, p.z) + 0.1, p.z + Math.sin(a) * p.s, 0, 3 + Math.random() * 3, 0, ...PAL.void[(Math.random() * 3) | 0], 0.3, 0.5, { drag: 1 }); }
     if (k >= 1) {
       POOL.ring.put(p.mesh); portals.splice(i, 1);
       if (state.mode === 'play') {
@@ -1135,7 +1381,7 @@ function update(dtReal) {
     e.frozen -= dt; e.slow -= dt; e.flash -= dt; e.hitCd -= dt;
     const frozen = e.frozen > 0;
     e.shell.visible = frozen;
-    const to = tmpV.subVectors(player.pos, e.pos).setY(0);
+    const to = toPlayer.subVectors(player.pos, e.pos).setY(0);
     const dist = to.length(); to.normalize();
     let spd = e.speed * (frozen ? 0 : e.slow > 0 ? 0.4 : 1);
     want.copy(to);
@@ -1160,10 +1406,21 @@ function update(dtReal) {
     const r = Math.hypot(e.pos.x, e.pos.z);
     if (r > ARENA_R + 2) { e.pos.x *= (ARENA_R + 2) / r; e.pos.z *= (ARENA_R + 2) / r; }
     e.phase += dt;
+    const gy = groundAt(e.pos.x, e.pos.z);
+    e.pos.y = gy + e.T.y;
     if (!frozen) {
       e.mesh.rotation.y = Math.atan2(to.x, to.z);
-      e.pos.y = e.T.y + (e.type === 'caster' ? Math.sin(e.phase * 2) * 0.3 : Math.abs(Math.sin(e.phase * 8)) * 0.15);
+      e.pos.y += e.type === 'caster' ? Math.sin(e.phase * 2) * 0.3 : Math.abs(Math.sin(e.phase * 8)) * 0.15;
       e.body.rotation.x = e.type === 'caster' ? e.phase * 2 : Math.sin(e.phase * 8) * 0.15;
+    }
+    // Molten ground burns anything standing in it
+    const heatHere = terrain.heatAt(e.pos.x, e.pos.z);
+    e.burnT -= dt;
+    if (heatHere > 0.3 && e.burnT <= 0 && e.type !== 'caster') {
+      e.burnT = 0.4;
+      damage(e, 45 * heatHere * 0.4, { numColor: '#ff7a3a', noUlt: true });
+      P.burst(tmpV.set(e.pos.x, gy + 0.3, e.pos.z), 8, 4, PAL.fire, 0.35, 0.5, { up: 2, lift: 2 });
+      if (e.dead) continue;
     }
     e.mesh.scale.setScalar(e.spawnT * (e.flash > 0 ? 1.15 : 1));
     if (e.flash > 0) e.mat.emissive.setRGB(3, 3, 3); else if (frozen) e.mat.emissive.setRGB(0.1, 0.4, 0.8); else e.mat.emissive.copy(e.baseEmi);
@@ -1183,7 +1440,7 @@ function update(dtReal) {
     p.trail?.(dt);
     let done = false;
     if (p.enemy) {
-      if (!player.dead && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 0.8 && p.pos.y < 2.5) {
+      if (!player.dead && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 0.8 && p.pos.y - player.pos.y < 2.5) {
         hurtPlayer(p.dmg, p.pos);
         P.burst(p.pos, 30, 8, PAL.toxic, 0.4, 0.4); done = true;
       }
@@ -1193,7 +1450,7 @@ function update(dtReal) {
         if (p.pos.distanceTo(e.pos) < p.radius + e.radius) { if (p.onEnemy(e)) { done = true; break; } }
       }
     }
-    if (!done && p.pos.y <= 0.2 && p.onGround) { p.onGround(); done = true; }
+    if (!done && p.onGround && p.pos.y <= groundAt(p.pos.x, p.pos.z) + 0.2) { p.onGround(); done = true; }
     if (!done && p.life <= 0) { p.onExpire?.(); done = true; }
     if (!done && Math.hypot(p.pos.x, p.pos.z) > ARENA_R + 12) done = true;
     if (done) {
@@ -1220,24 +1477,27 @@ function update(dtReal) {
     else l.intensity = 0;
   }
   hemi.intensity += (1.4 - hemi.intensity) * Math.min(1, dt * 6);
-  groundMat.emissiveIntensity = 0.5 + Math.sin(time * 1.5) * 0.12;
+  terrain.material.emissiveIntensity = 0.5 + Math.sin(time * 1.5) * 0.12;
+  terrain.update(dt, time);
   for (const c of crystals) { c.rotation.y += dt; c.position.y = 7.4 + Math.sin(time * 1.3 + c.userData.phase) * 0.35; }
   // ambient embers floating through the arena
   for (let i = 0; i < 2; i++) {
     const a = Math.random() * 6.28, r = Math.random() * ARENA_R;
-    P.spawn(Math.cos(a) * r, 0.1, Math.sin(a) * r, (Math.random() - .5) * 0.5, 0.6 + Math.random(), (Math.random() - .5) * 0.5, 1.2, 0.5, 2.4, 0.12, 3, { drag: 0.2 });
+    P.spawn(Math.cos(a) * r, groundAt(Math.cos(a) * r, Math.sin(a) * r) + 0.1, Math.sin(a) * r, (Math.random() - .5) * 0.5, 0.6 + Math.random(), (Math.random() - .5) * 0.5, 1.2, 0.5, 2.4, 0.12, 3, { drag: 0.2 });
   }
 
+  updateDebris(dt);
   P.update(dt);
 
   // ---- camera
   const cl = Math.min(1, dtReal * 6);
   camTarget.x += (player.pos.x - camTarget.x) * cl; camTarget.z += (player.pos.z - camTarget.z) * cl;
-  camera.position.set(camTarget.x, camDist * 0.82, camTarget.z + camDist * 0.72);
+  camTarget.y += (player.pos.y - camTarget.y) * cl * 0.6;
+  camera.position.set(camTarget.x, camTarget.y + camDist * 0.82, camTarget.z + camDist * 0.72);
   juice.shake *= Math.exp(-dtReal * 7);
   const s = juice.shake * juice.shake * 0.9;
   camera.position.x += (Math.random() - .5) * s; camera.position.y += (Math.random() - .5) * s; camera.position.z += (Math.random() - .5) * s;
-  camera.lookAt(camTarget.x, 0.5, camTarget.z - 1.5);
+  camera.lookAt(camTarget.x, camTarget.y + 0.5, camTarget.z - 1.5);
   juice.fovKick *= Math.exp(-dtReal * 5);
   const fov = 50 + juice.fovKick;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -1256,7 +1516,15 @@ function update(dtReal) {
   text(scoreEl, state.score);
   text(comboEl, state.combo >= 3 ? `×${state.combo} COMBO` : '');
   css(comboEl, 'opacity', state.combo >= 3 ? '1' : '0');
-  for (const el of legendEls) { const off = player.mp < SPELLS[el.dataset.k].cost; if (el._off !== off) { el._off = off; el.classList.toggle('off', off); } }
+  for (const el of legendEls) {
+    if (SPELLS[el.dataset.k].ult) {
+      const fill = `${Math.floor(player.ult)}%`, ready = player.ult >= 100;
+      if (el._fill !== fill) { el._fill = fill; el.style.setProperty('--fill', fill); }
+      if (el._ready !== ready) { el._ready = ready; el.classList.toggle('ready', ready); }
+      continue;
+    }
+    const off = player.mp < SPELLS[el.dataset.k].cost; if (el._off !== off) { el._off = off; el.classList.toggle('off', off); }
+  }
 }
 
 function css(el, prop, v) { const c = el._css || (el._css = {}); if (c[prop] !== v) { c[prop] = v; el.style[prop] = v; } }
@@ -1266,7 +1534,7 @@ function enemyShoot(e) {
   const from = e.pos.clone().add(new THREE.Vector3(0, 0, 0));
   const dir = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize();
   const mesh = new THREE.Mesh(sphereGeo, MAT.orb);
-  mesh.scale.setScalar(0.3); mesh.position.copy(from); mesh.position.y = 1.2;
+  mesh.scale.setScalar(0.3); mesh.position.copy(from);
   P.burst(mesh.position, 20, 5, PAL.toxic, 0.35, 0.4);
   addProjectile({
     mesh, pos: mesh.position, vel: dir.multiplyScalar(10), life: 3.5, radius: 0.3, enemy: true, dmg: 12,
@@ -1367,16 +1635,18 @@ function adaptResolution(dtReal) {
 // Warm-up: give every pool some instances and render them once (hidden behind the
 // title screen) so all shaders compile at load instead of mid-fight on first cast.
 function prewarm() {
-  const take = [['ring', 24], ['ringThick', 3], ['sphere', 16], ['glow', 12], ['scorch', 12], ['spike', 48], ['bolt', 12]]
+  const take = [['ring', 24], ['ringThick', 3], ['sphere', 16], ['spike', 48], ['bolt', 12]]
     .map(([k, n]) => [k, Array.from({ length: n }, () => POOL[k].get())]);
   const extras = [MAT.boltCore, MAT.boltHalo, MAT.fireCore, MAT.fireShell, MAT.aura, MAT.orb].map(m => new THREE.Mesh(sphereGeo, m));
-  extras.push(new THREE.Mesh(rockGeo, MAT.rock), new THREE.Mesh(sphereGeo, iceMat));
+  extras.push(new THREE.Mesh(rockGeo, MAT.rock), new THREE.Mesh(sphereGeo, iceMat), new THREE.Mesh(magmaGeo, magmaMat), new THREE.Mesh(sphereGeo, MAT.void));
+  debrisMesh.count = 1; debrisMesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0.001, 0.001, 0.001));
   for (const m of extras) scene.add(m);
   const all = [...take.flatMap(([, a]) => a), ...extras];
   // frustumCulled off for this one frame: culled objects would skip compilation
   for (const m of all) { m.position.set(0, 1, 0); m.scale.setScalar(0.001); m.traverse(o => { o.userData.fc = o.frustumCulled; o.frustumCulled = false; }); }
   for (const [, arr] of take) for (const g of arr) if (g.isGroup) for (const l of g.children) l.geometry.setDrawRange(0, 2);
   composer.render(); // real render path, so render-target shader variants compile too
+  debrisMesh.count = 0;
   for (const m of all) m.traverse(o => { o.frustumCulled = o.userData.fc; });
   for (const [k, arr] of take) for (const m of arr) POOL[k].put(m);
   for (const m of extras) scene.remove(m);
@@ -1386,4 +1656,4 @@ camTarget.set(0, 0, 0);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };

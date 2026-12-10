@@ -9,7 +9,7 @@ function pathLength(pts) {
   return d;
 }
 
-function resample(points, n = N) {
+export function resample(points, n = N) {
   const pts = points.map(p => ({ x: p.x, y: p.y }));
   const I = pathLength(pts) / (n - 1);
   if (I === 0) return Array.from({ length: n }, () => ({ ...pts[0] }));
@@ -70,12 +70,43 @@ for (let s = 0; s < 8; s++) {
 // Z -> chain lightning
 add('chain', [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }]);
 add('chain', [{ x: 0.2, y: 0 }, { x: 0.8, y: 0.35 }, { x: 0.2, y: 0.65 }, { x: 0.8, y: 1 }]); // lightning zigzag
-// Triangle -> meteor storm (start at any corner)
-const tri = [{ x: 0.5, y: 0 }, { x: 1, y: 0.9 }, { x: 0, y: 0.9 }];
-for (let s = 0; s < 3; s++) {
+// Five-point star (pentagram, one stroke) -> meteor storm. Start at any point, either direction.
+for (let s = 0; s < 5; s++) {
   const pts = [];
-  for (let i = 0; i <= 3; i++) pts.push(tri[(s + i) % 3]);
+  for (let k = 0; k <= 5; k++) {
+    const a = -Math.PI / 2 + ((s + k) % 5) * (4 * Math.PI / 5);
+    pts.push({ x: Math.cos(a), y: Math.sin(a) });
+  }
   add('meteor', pts);
+}
+
+// Stronger spells are harder runes AND must be drawn more cleanly.
+const MAX_DIST = { fireball: 0.2, nova: 0.2, chain: 0.18, meteor: 0.17 };
+
+// Shape features on a resampled stroke: total signed turning, sharpest local turn,
+// and how much the distance from the centre changes from start to end.
+export function features(pts) {
+  let winding = 0, maxTurn = 0; const turns = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a1 = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
+    const a2 = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x);
+    let t = a2 - a1; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI;
+    winding += t;
+  }
+  for (let i = 3; i < pts.length - 3; i++) {
+    const a1 = Math.atan2(pts[i].y - pts[i - 3].y, pts[i].x - pts[i - 3].x);
+    const a2 = Math.atan2(pts[i + 3].y - pts[i].y, pts[i + 3].x - pts[i].x);
+    let t = Math.abs(a2 - a1); if (t > Math.PI) t = 2 * Math.PI - t;
+    maxTurn = Math.max(maxTurn, t);
+    turns.push(t);
+  }
+  let corners = 0;
+  for (let i = 0; i < turns.length; i++) if (turns[i] > 1.6 && (i === 0 || turns[i - 1] <= 1.6)) corners++;
+  let cx = 0, cy = 0; for (const p of pts) { cx += p.x; cy += p.y; } cx /= pts.length; cy /= pts.length;
+  const q = Math.floor(pts.length / 4), rad = p => Math.hypot(p.x - cx, p.y - cy);
+  let r0 = 0, r1 = 0; for (let i = 0; i < q; i++) { r0 += rad(pts[i]); r1 += rad(pts[pts.length - 1 - i]); }
+  const radialRatio = Math.max(r0, r1) / Math.max(1e-6, Math.min(r0, r1));
+  return { winding: Math.abs(winding), maxTurn, radialRatio, corners };
 }
 
 /**
@@ -90,22 +121,17 @@ export function recognize(raw) {
   const straight = Math.hypot(b.x - a.x, b.y - a.y) / L;
   if (straight > 0.82) return { name: 'bolt', dir: { x: (b.x - a.x), y: (b.y - a.y) } };
   const n = normalize(raw);
-  let best = null, bd = Infinity;
+  const f = features(resample(raw, 64));
+  // Spiral (ultimate): at least ~1.4 smooth turns that wind in or out.
+  if (f.winding > 2.8 * Math.PI && f.corners <= 1 && f.radialRatio > 1.7) return { name: 'ult' };
+  const bestBy = {};
   for (const t of templates) {
     const d = avgDist(n, t.pts);
-    if (d < bd) { bd = d; best = t; }
+    if (!(d >= bestBy[t.name])) bestBy[t.name] = d;
   }
-  if (bd > 0.2) return { name: 'fizzle', score: bd };
-  // Circle vs triangle tiebreak: triangles have sharp corners, circles don't.
-  if (best.name === 'meteor' || best.name === 'nova') {
-    let maxTurn = 0;
-    for (let i = 3; i < n.length - 3; i++) {
-      const a1 = Math.atan2(n[i].y - n[i - 3].y, n[i].x - n[i - 3].x);
-      const a2 = Math.atan2(n[i + 3].y - n[i].y, n[i + 3].x - n[i].x);
-      let t = Math.abs(a2 - a1); if (t > Math.PI) t = 2 * Math.PI - t;
-      maxTurn = Math.max(maxTurn, t);
-    }
-    return { name: maxTurn > 1.4 ? 'meteor' : 'nova', score: bd };
-  }
-  return { name: best.name, score: bd };
+  let name = Object.keys(bestBy).reduce((x, y) => (bestBy[x] <= bestBy[y] ? x : y));
+  // Circle vs star: stars have sharp corners (at least 4 of the 5 tips), circles none.
+  if (name === 'meteor' || name === 'nova') name = f.corners >= 4 ? 'meteor' : f.maxTurn > 1.4 ? 'fizzle' : 'nova';
+  if (name === 'fizzle' || bestBy[name] > MAX_DIST[name]) return { name: 'fizzle', score: bestBy[name] };
+  return { name, score: bestBy[name] };
 }
