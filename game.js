@@ -11,10 +11,10 @@ import { recognize } from './recognizer.js';
 const ARENA_R = 26;
 const SPELLS = {
   bolt:     { label: 'ARCANE BOLT',     cost: 6,  color: '#8fd8ff', glow: '#3d7bff', icon: 'M4 22 L22 4' },
-  fireball: { label: 'FIREBALL',        cost: 22, color: '#ffb347', glow: '#ff4500', icon: 'M3 5 L13 22 L23 5' },
-  nova:     { label: 'FROST NOVA',      cost: 30, color: '#c9f6ff', glow: '#3fd7ff', icon: 'M13 3 A10 10 0 1 1 12.9 3' },
-  chain:    { label: 'CHAIN LIGHTNING', cost: 30, color: '#f4eaff', glow: '#b05cff', icon: 'M4 4 L22 4 L4 22 L22 22' },
-  meteor:   { label: 'METEOR STORM',    cost: 55, color: '#ff8c5a', glow: '#ff1e00', icon: 'M13 3 L23 21 L3 21 Z' },
+  fireball: { label: 'FIREBALL',        cost: 20, color: '#ffb347', glow: '#ff4500', icon: 'M3 5 L13 22 L23 5' },
+  nova:     { label: 'FROST NOVA',      cost: 28, color: '#c9f6ff', glow: '#3fd7ff', icon: 'M13 3 A10 10 0 1 1 12.9 3' },
+  chain:    { label: 'CHAIN LIGHTNING', cost: 32, color: '#f4eaff', glow: '#b05cff', icon: 'M4 4 L22 4 L4 22 L22 22' },
+  meteor:   { label: 'METEOR STORM',    cost: 60, color: '#ff8c5a', glow: '#ff1e00', icon: 'M13 3 L23 21 L3 21 Z' },
 };
 const isTouch = matchMedia('(pointer: coarse)').matches;
 
@@ -501,7 +501,7 @@ function spawnPortal(type) {
 
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
-  if (e.frozen > 0) amt *= 1.5; // shatter bonus
+  if (e.frozen > 0) amt *= 1.25; // shatter bonus
   e.hp -= amt; e.flash = 0.09;
   const c = opts.numColor || '#fff';
   popNumber(e.pos, Math.round(amt), c, amt >= 60);
@@ -551,29 +551,55 @@ function nearestEnemy(from, maxD = Infinity, exclude) {
 }
 function faceTowards(dir) { player.facing = Math.atan2(dir.x, dir.z); player.castAnim = 0.35; }
 
-function castBolt(dirWorld) {
-  const dir = dirWorld.clone().setY(0).normalize();
+// Arcane Bolt flies to the ground point under the end of the stroke and detonates there,
+// piercing up to BOLT.pierce enemies on the way.
+const BOLT = { dmg: 34, pierce: 3, popDmg: 16, popR: 2, speed: 40, minRange: 3, maxRange: 20 };
+function castBolt(target, fallbackDir) {
+  const to = target ? new THREE.Vector3(target.x - player.pos.x, 0, target.z - player.pos.z) : null;
+  let dist = to ? to.length() : 0;
+  const dir = dist >= BOLT.minRange ? to.normalize() : (fallbackDir || new THREE.Vector3(0, 0, -1)).clone().setY(0).normalize();
+  if (dist < BOLT.minRange) dist = 12; // stroke ended on/under the wizard: fire along the swipe instead
+  dist = Math.min(dist, BOLT.maxRange);
   faceTowards(dir);
   const start = player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(dir, 0.9);
+  const land = player.pos.clone().addScaledVector(dir, dist).setY(0.3);
+  const travel = Math.max(0.08, start.distanceTo(land) / BOLT.speed);
   const mesh = new THREE.Group();
   const core = new THREE.Mesh(sphereGeo, MAT.boltCore);
   core.scale.set(0.16, 0.16, 0.6);
   const halo = new THREE.Mesh(sphereGeo, MAT.boltHalo); halo.scale.set(0.35, 0.35, 1.1);
-  mesh.add(core, halo); mesh.position.copy(start); mesh.lookAt(start.clone().add(dir));
+  mesh.add(core, halo); mesh.position.copy(start); mesh.lookAt(land);
   P.burst(start, 25, 8, PAL.arcane, 0.35, 0.3);
   flashLight(start, 0x6fb3ff, 12, 0.15);
+  // Landing marker: a ring that closes in on the target as the bolt arrives
+  const mark = POOL.ring.get();
+  mark.material.color.setRGB(1, 2, 5); mark.position.set(land.x, 0.06, land.z);
+  addFx(mark, travel, (fx, k) => { mark.scale.setScalar(BOLT.popR * (1.6 - 0.9 * k)); mark.material.opacity = 0.35 + 0.5 * k; });
+  const pop = (p) => {
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < BOLT.popR + e.radius) damage(e, BOLT.popDmg, { knock: 6, from: p, numColor: '#9fdcff', pal: PAL.arcane });
+    }
+    P.burst(p, 45, 11, PAL.arcane, 0.45, 0.4, { up: 1.2 });
+    shockwave(p, BOLT.popR * 1.6, new THREE.Color(1.2, 2.2, 5), 0.3);
+    flashSphere(tmpV.set(p.x, 0.6, p.z), 1.2, new THREE.Color(0.6, 1.2, 3), 0.18);
+    flashLight(p, 0x6fb3ff, 25, 0.2, 10);
+    shake(0.12); sfx('hit');
+  };
   addProjectile({
-    mesh, pos: mesh.position, vel: dir.clone().multiplyScalar(42), life: 1.1, radius: 0.6, hit: new Set(),
+    mesh, pos: mesh.position, vel: land.clone().sub(start).divideScalar(travel), life: travel, radius: 0.6, hit: new Set(),
     trail(dt) { for (let i = 0; i < 3; i++) P.spawn(this.pos.x + (Math.random() - .5) * .2, this.pos.y + (Math.random() - .5) * .2, this.pos.z + (Math.random() - .5) * .2, (Math.random() - .5) * 2, (Math.random() - .5) * 2, (Math.random() - .5) * 2, ...PAL.arcane[i % 3], 0.35, 0.25); },
     onEnemy(e) {
       if (this.hit.has(e)) return false;
       this.hit.add(e);
-      damage(e, 26, { knock: 7, from: this.pos, numColor: '#9fdcff', pal: PAL.arcane });
+      damage(e, BOLT.dmg, { knock: 7, from: this.pos, numColor: '#9fdcff', pal: PAL.arcane });
       P.burst(this.pos, 30, 10, PAL.arcane, 0.4, 0.35);
       shockwave(e.pos, 1.8, new THREE.Color(1, 2, 5), 0.25, e.pos.y);
       sfx('hit'); hitstop(0.025);
-      return this.hit.size >= 3; // pierce up to 3
+      if (this.hit.size >= BOLT.pierce) { pop(this.pos); return true; }
+      return false;
     },
+    onExpire() { pop(land); },
   });
   sfx('bolt');
 }
@@ -631,15 +657,15 @@ function castFireball() {
       want.normalize().multiplyScalar(Math.min(32, 8 + this.age * 45));
       this.vel.lerp(want, Math.min(1, dt * 6));
     },
-    onEnemy() { explode(this.pos, 4.6, 75, PAL.fire, 1); return true; },
-    onGround() { explode(this.pos, 4.6, 75, PAL.fire, 1); },
-    onExpire() { explode(this.pos, 4.6, 75, PAL.fire, 1); },
+    onEnemy() { explode(this.pos, 4, 60, PAL.fire, 1); return true; },
+    onGround() { explode(this.pos, 4, 60, PAL.fire, 1); },
+    onExpire() { explode(this.pos, 4, 60, PAL.fire, 1); },
   });
   sfx('fireball');
 }
 
 function castNova() {
-  const c = player.pos.clone(); const R = 10;
+  const c = player.pos.clone(); const R = 8.5;
   player.castAnim = 0.35;
   shockwave(c, R, new THREE.Color(2, 5, 8), 0.5, 0.1, 2);
   shockwave(c, R * 0.75, new THREE.Color(4, 7, 9), 0.4, 0.4);
@@ -678,8 +704,8 @@ function castNova() {
     if (e.dead) continue;
     const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
     if (d < R + e.radius) {
-      damage(e, 28, { knock: 10, from: c, numColor: '#c9f6ff', pal: PAL.ice });
-      if (!e.dead) { e.frozen = 3.2; }
+      damage(e, 18, { knock: 10, from: c, numColor: '#c9f6ff', pal: PAL.ice });
+      if (!e.dead) { e.frozen = 2.2; }
     }
   }
   flashLight(c, 0x5fd6ff, 78, 0.6, 24);
@@ -761,8 +787,8 @@ function castChain() {
       shockwave(p, 3, new THREE.Color(3, 2, 8), 0.3);
     }
   }
-  let delay = 0, dmg = 48;
-  while (cur && hit.size < 7) {
+  let delay = 0, dmg = 40;
+  while (cur && hit.size < 5) {
     hit.add(cur);
     const target = cur, src = from.clone(), d = dmg;
     setTimeout(() => {
@@ -777,7 +803,7 @@ function castChain() {
       shake(0.22); hitstop(0.035); vibrate(15);
     }, delay);
     from = cur.pos.clone(); from.y = Math.max(0.8, from.y);
-    delay += 70; dmg *= 0.9;
+    delay += 70; dmg *= 0.8;
     cur = nearestEnemy(from, 9, hit);
   }
   hemi.intensity = 3.5; // sky flash
@@ -793,8 +819,8 @@ function castMeteor() {
   // Pick impact points: enemies first, then random around the player
   const pts = [];
   const sorted = enemies.filter(e => !e.dead).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos));
-  for (const e of sorted.slice(0, 8)) pts.push(e);
-  while (pts.length < 12) {
+  for (const e of sorted.slice(0, 5)) pts.push(e);
+  while (pts.length < 9) {
     const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 11;
     pts.push({ pos: new THREE.Vector3(player.pos.x + Math.cos(a) * r, 0, player.pos.z + Math.sin(a) * r) });
   }
@@ -822,7 +848,7 @@ function castMeteor() {
             (Math.random() - .5) * 3, 2 + Math.random() * 3, (Math.random() - .5) * 3, c[0], c[1], c[2], 0.8 + Math.random() * 0.6, 0.5, { drag: 2.5, sizeEnd: 0.2 });
         }
       }, () => {
-        explode(goal, 3.8, 62, PAL.fire, 0.85, '#ff8c5a');
+        explode(goal, 3.2, 50, PAL.fire, 0.85, '#ff8c5a');
         // debris
         P.burst(goal.clone().setY(0.5), 30, 14, [[1.2, 0.5, 0.3], [2, 0.6, 0.2]], 0.35, 1.2, { up: 2.5, grav: 25, drag: 0.5 });
       });
@@ -924,9 +950,8 @@ function finishStroke(cancelled) {
   staffLight.color.set(spell.glow); staffLight.intensity = 60;
   if (res.name === 'bolt') {
     const a = screenToGround(pts[0].x, pts[0].y), b = screenToGround(pts[pts.length - 1].x, pts[pts.length - 1].y);
-    let dir = a && b ? b.sub(a) : new THREE.Vector3(res.dir.x, 0, res.dir.y);
-    if (dir.lengthSq() < 1e-6) dir = new THREE.Vector3(0, 0, -1);
-    castBolt(dir);
+    const swipe = a && b ? b.clone().sub(a) : new THREE.Vector3(res.dir.x, 0, res.dir.y);
+    castBolt(b, swipe.lengthSq() > 1e-6 ? swipe : null);
   } else CASTS[res.name]();
 }
 
@@ -1047,7 +1072,7 @@ function update(dtReal) {
     const r = Math.hypot(player.pos.x, player.pos.z);
     if (r > ARENA_R) { player.pos.x *= ARENA_R / r; player.pos.z *= ARENA_R / r; }
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
-    player.mp = Math.min(player.maxMp, player.mp + dt * 15);
+    player.mp = Math.min(player.maxMp, player.mp + dt * 13);
     player.hp = Math.min(player.maxHp, player.hp + dt * 0.8);
   }
   player.iframes -= dt; player.castAnim -= dt; player.flash -= dt;
@@ -1361,4 +1386,4 @@ camTarget.set(0, 0, 0);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { perf, state, player, enemies, cast: k => (k === 'bolt' ? castBolt(new THREE.Vector3(0, 0, -1)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };

@@ -10,13 +10,15 @@ Open `index.html` through any static web server, for example `npx serve .`, then
 - **Anywhere else**: draw a rune to cast. You can move with one thumb and draw with the other.
 - On desktop, use WASD to move and drag the mouse to draw.
 
-| Rune | Spell | Mana |
-|---|---|---|
-| `/` straight swipe | **Arcane Bolt**: fires in the swipe direction and pierces up to 3 enemies | 6 |
-| `V` | **Fireball**: homes on the nearest enemy and explodes | 22 |
-| `O` circle | **Frost Nova**: ice-spike shockwave that freezes enemies. Frozen enemies take +50% damage. | 30 |
-| `Z` | **Chain Lightning**: sky strikes that chain through up to 7 enemies | 30 |
-| `△` triangle | **Meteor Storm**: slow motion plus 12 meteors | 55 |
+| Rune | Spell | Mana | Role |
+|---|---|---|---|
+| `/` straight swipe | **Arcane Bolt**: flies to where your stroke ends and detonates (34 dmg, pierces 3, 16 dmg blast) | 6 | Aimed shot, rewards precision |
+| `V` | **Fireball**: homes on the nearest enemy, 60 dmg explosion | 20 | Reliable crowd damage |
+| `O` circle | **Frost Nova**: 18 dmg, freezes nearby enemies for 2.2s; frozen enemies take +25% damage | 28 | Panic button and setup |
+| `Z` | **Chain Lightning**: 40 dmg, chains to up to 5 enemies (−20% per jump) | 32 | Cleanup on spread-out enemies |
+| `△` triangle | **Meteor Storm**: slow motion, 9 meteors (5 aimed at enemies), 50 dmg each | 60 | Big finisher, leaves you low on mana |
+
+Mana regenerates at 13 per second.
 
 ## Code
 
