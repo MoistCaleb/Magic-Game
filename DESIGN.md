@@ -81,6 +81,9 @@ Corruption tier: 1 at Lantern Night (end of Act 1), 2 after Glasswater (end of A
 | Sky Ruins | The academy as a hive, the headmistress its queen | His school, students and teachers | Vesper didn't find the Hollow, he *opened* it, as a student showing off. His cat **Sorrel** was in the room and was eaten first |
 | The Hollow Below | **Whiskers**: cat, then mantis, then the rest of the Hollow coming up through the hole it has held open | The part of the Hollow small enough to slip through the seal | Everything |
 
+### Scenes and camera
+Dialogue scenes play with a dynamic camera that follows what's happening and whoever is speaking: close shots on the speaker, two-shots for back-and-forth, wide group shots for reactions, and moves of its own to whatever the scene is about (lanterns rising, the statue's hand, something arriving). Scripts carry `[cam: ...]` directions (see SCRIPT_ACT1.md); lines without one frame the speaker.
+
 ### Whiskers is silent
 Whiskers never speaks ("mrow", then "meow") until the seal breaks right before the end and its true form is free. Then it talks, in Mote's own voice.
 

@@ -7,6 +7,19 @@ Conventions:
 - `[pause]` is a beat where the text stops typing.
 - `{tk}` is a click sound in place of a word (corruption only).
 - Each speaker has their own text speed and voice blip (see the voice guide).
+- `[cam: ...]` is a camera direction. Scenes play with a dynamic camera that follows what's happening: by default it frames whoever is speaking (a close shot on them, or a two-shot when two are talking back and forth), and moves on its own to whatever the scene is about (an object, the sky, something arriving). Lines without a direction keep the default: frame the speaker.
+
+**Camera shots**
+| Tag | What it does |
+|---|---|
+| `close X` | Close on X's face, slightly below eye level so the chibi faces read big |
+| `two X Y` | Both in frame, favouring whoever is speaking |
+| `group` | Everyone in the scene, wide enough to see reactions |
+| `look X` | The camera turns to an object or place (the statue, the well, the sky) |
+| `follow X` | Tracks something moving (lanterns going up, Bun running laps) |
+| `push X` | A slow move in on X during a line, for weight |
+| `hold` | Stay where it is; let a silence sit |
+| `back X` | From behind X, looking at what X is looking at |
 
 ---
 
@@ -328,6 +341,8 @@ WHISKERS: mrow.
 *Dusk. Everyone in the square. Lanterns in every hand. Wick lit the lamps early.*
 
 ```
+[cam: group, high, slowly coming down into the square]
+[cam: close Pudding]
 PUDDING: Ahem! AHEM.
 PUDDING: Citizens of Brambleford! Friends! Mote!
 PUDDING: Tonight, as every year since
@@ -338,7 +353,9 @@ PUDDING: May he
 PUDDING:                                                         .
 PUDDING: Thank you. Thank you. Very moving. I'm quite moved.
 
+[cam: close Bun]
 BUN: ok ok ok everyone be QUIET i'm doing the SONG
+[cam: push Bun, slow, through the whole song]
 
 BUN: ♪ hush now the lanterns are going up high
 BUN: ♪ hush now the crater is holding the sky
@@ -353,31 +370,43 @@ BUN: ...
 BUN: there's a bit missing. there's always a bit missing.
 BUN: i'll find it. i'm going to find it.
 
+[cam: group]
 * Everyone lets go of their lanterns.
+[cam: follow lanterns, up past the rooftops]
 * They don't drift away.
 * They float up into the statue's open hand, and stay there,
   like they've been told to.
+[cam: look statue's hand, hold]
 
+[cam: close Maple]
 MAPLE: Oh, isn't it lovely, dear.
+[cam: close Hettie]
 HETTIE: Every year. Every year it gets me.
+[cam: two Ida Mote]
 IDA: [pause] ...Professor, look.
 IDA: I'm sorry. Mote. Look.
+[cam: close Fen]
 FEN: hm.
 
+[cam: back Mote, finding Wick at the edge of the crowd]
 * Wick isn't looking at the lanterns.
 * He's looking at you.
 
+[cam: push Wick]
 WICK: Forty-one.
 
 > Forty-one what?
 WICK: Nothing. Goodnight.
 
+[cam: follow Mote and Whiskers, low, from behind, walking home]
 * You walk home. Whiskers walks beside you.
 * At the door, it stops, and looks up at you, and says:
+[cam: close Whiskers, low, looking up at it]
 
 WHISKERS: meow.
 
 * It has never said that before.
+[cam: hold]
 * It sounds like it's been practising.
 ```
 
