@@ -19,39 +19,42 @@ Cute on the surface, dark underneath.
 
 ## Story (draft)
 
-### Act 1: Brambleford is forgetting things
-The cosy opening. Mote sets out to find what his neighbours have lost, and every lost thing is secretly a piece of Vesper.
-- Maple sets out a second cup of tea every morning and can't remember who it's for.
-- Hettie's famous sweetbuns are missing an ingredient; the recipe card is smudged where it was.
-- Bun sings a lullaby with a gap in the middle. The other kids call it "the statue's song".
-- Lantern Night: the whole village lights lanterns once a year, and nobody knows what for.
+### Three acts
+| Act | Hours | Regions | Ends with | Corruption |
+|---|---|---|---|---|
+| 1: The Lost Things | 7 to 9 | Brambleford and the crater rim, the Old Road, Ember Hollow | Lantern Night | 0 to 1 |
+| 2: The Missing People | 8 to 10 | Lanternfen, Thimbleton, Glasswater | Learning who Maple really is | 1 to 2 |
+| 3: The Name | 6 to 9 | Sky Ruins, the Pale Orchard, the Hollow Below | The ending you choose | 2 to 3 |
 
-Each one found makes the village happier and the corruption tier higher. The glimmer shard is the first.
+### Act 1: The Lost Things
+Brambleford is forgetting things. Mote sets out to find what his neighbours have lost, and every lost thing is secretly a piece of Vesper. Each one found makes the village happier and brings the seal closer to breaking.
 
-### Length and regions
-Aim: a 20 to 30 hour game, about 2 to 3 hours per region. Each region has its own settlement (with real and fake residents), lost-things quests, three creature species, a terrain mechanic, a Mote husk and a note to himself, and a boss who was someone Vesper knew. Brambleford keeps changing between acts so going home stays worth it. Build one region at a time, complete, rather than roughing out all of them.
+**The Lost & Found board** in the square is the hub: villagers pin up notes about lost things, each note a quest, with new ones appearing as the story moves. One note is in Mote's own handwriting and nobody claims it: *LOST: my name.*
 
-| # | Region | Mechanic | Boss: who it was |
-|---|---|---|---|
-| 1 | Brambleford | Gardening, digging | None; lost-things quests teach the systems |
-| 2 | The Old Road | Travel, ambushes | Mini-boss: the cheerful toll-keeper of a bridge to nowhere |
-| 3 | Ember Hollow | Cooling lava | **Tamsin**, his apprentice: a firefly |
-| 4 | Lanternfen (marsh village on stilts) | Lights, fog, wisps | **Rosamund Hollowmere**, his mother, who kept a lantern in the window for years: a lanternfly. Bun's lullaby was hers; the gap is her son's name |
-| 5 | Glasswater | Ice bridges | **Ansel**: a water strider |
-| 6 | Thimbleton (town of tailors and toymakers) | Stitching and raising terrain | **Cassius Penhallow**, his old rival, who tried to sew Vesper's name back into the world: a bagworm in a case of name-tags |
-| 7 | Sky Ruins | Raising bridges between islands | The academy hive and its queen, headmistress **Morwenna Gale** |
-| 8 | The Pale Orchard (Vesper's childhood home) | Growth, overgrowth | **The last Mote**: a previous loop's husk, still walking. Sorrel's grave; the hidden ending starts here |
-| 9 | The Hollow Below | Everything | **Whiskers**, which finally speaks |
+**Main thread**
+1. **Morning** (about 30 min): wake, Whiskers, meet the village. The Mayor's letter: Lantern Night is coming, would Mote help get ready?
+2. **The glimmer shard**: the first memory; the Old Road fades back into existence (built).
+3. **The Old Road**: a halfway inn, *The Last Lantern*; travellers who seem to have met Mote before; the toll-keeper of a bridge to nowhere (mini-boss).
+4. **Ember Hollow**: cooling lava with a remembered rune; the ruins of Tamsin's workshop, her notebooks full of *Master says...*; **Kindle** (firefly); the Singularity memory.
+5. **Lantern Night**: the village lights its lanterns and they drift up into the statue's raised hand. The Mayor's speech has a gap; Bun sings the lullaby with its gap; Whiskers says "meow" for the first time. The corruption tier goes to 1 here (the code currently does it after the shard; move it).
 
-Corruption tier: 1 after the first memory, 2 after Glasswater, 3 after the Sky Ruins.
+**Lost-things quests on the board** (each cute, each planting something for later)
+| Villager | Lost | Really |
+|---|---|---|
+| Maple | Who the second cup of tea is for | A letter in the locked empty cottage, kept for Act 2 |
+| Hettie | The missing ingredient | A sunpetal from the Old Road. Everyone loves the new buns; Fen says they taste of nothing |
+| Bun | The verses of the lullaby | Found around the world; the gap stays |
+| Mayor Pudding | A page of the town register | The page with the surnames |
+| Clover & Pea | "Our sister" | There were never three |
+| Ida | Her glasses | Her old notes folded inside, marked in Mote's handwriting |
+| Fen | Her brother's fishing rod, out on the millpond | The first mention of Ansel |
+| Wick | A ledger page | The first loop count; turns up at Lantern Night |
 
-### The bosses are people Vesper knew
-| Region | Boss | Who it was | What Mote learns |
-|---|---|---|---|
-| Ember Hollow | **Kindle**, a big friendly fire spirit who calls him "Master!"; underneath, a firefly | **Tamsin**, his apprentice, standing too close when he cast the Singularity | The crater the village sits in is where he burned the person who trusted him most |
-| Glasswater | A water strider skating over the ice where a body is frozen, looking up | **Ansel**, who helped build the seal, felt the Hollow getting into him, locked his own door from the inside (the empty cottage) and walked out onto the lake | The second cup of tea was for Ansel |
-| Sky Ruins | The academy as a hive, the headmistress its queen | His school, students and teachers | Vesper didn't find the Hollow, he *opened* it, as a student showing off. His cat **Sorrel** was in the room and was eaten first |
-| The Hollow Below | **Whiskers**: cat, then mantis, then the rest of the Hollow coming up through the hole it has held open | The part of the Hollow small enough to slip through the seal | Everything |
+**Places around the crater rim**: Bramblewood (forest ring; elites guard things), the Millpond (fishing with Fen, a tracing minigame), the Old Quarry (dig up melted armour, a scorched mural, the first husk), Windmill Hill (lookout over the crater).
+
+**In the village**: Mote's garden plot (growth runes; digging turns up the first Note to Myself under the floorboards); lantern crafting for the festival (draw rune patterns onto your own lantern); Ida's school (rune-combination lessons taught to a man who already knows them all); shops that open as you help people (Hettie's heals, Wick's light upgrades).
+
+**Rough hours**: morning 0.5, village and board 2.5, Old Road 1.5, Ember Hollow 2.5, Lantern Night 0.5, activities and side content 1 to 2. About 8.5.
 
 ### Whiskers is silent
 Whiskers never speaks ("mrow", then "meow") until the seal breaks right before the end and its true form is free. Then it talks, in Mote's own voice.
