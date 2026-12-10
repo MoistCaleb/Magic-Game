@@ -7,6 +7,7 @@ import { recognize } from './recognizer.js';
 import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
+import { createQuests } from './quests.js';
 
 // =====================================================================
 //  CONFIG
@@ -606,8 +607,12 @@ function chargeUlt(amt) {
   if (was < 100 && player.ult >= 100) { showCastName('ULTIMATE READY', '#ffd0a0', '#ff5a1a'); sfx('ultReady'); }
 }
 
+// which spell school a hit belongs to (by its particle palette); the ultimate and lava have none
+const SCHOOL_OF = new Map([[PAL.arcane, 'arcane'], [PAL.fire, 'fire'], [PAL.ice, 'frost'], [PAL.bolt, 'storm']]);
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
+  const school = opts.noUlt ? null : SCHOOL_OF.get(opts.pal);
+  amt *= quests.skillMult(school); quests.addSkillXp(school, amt);
   if (e.frozen > 0) amt *= 1.25; // shatter bonus
   e.hp -= amt; e.flash = 0.09;
   if (!opts.noUlt && !player.dead) chargeUlt(amt);
@@ -1376,7 +1381,7 @@ const shard = (() => {
 })();
 let reveal = null;
 function revealEmberRoad() {
-  flags.emberRoad = true;
+  flags.emberRoad = true; quests.setStage('glimmer', 20);
   shard.g.visible = false;
   P.burst(shard.pos.clone().setY(shard.pos.y + 1.2), 80, 9, [[2.2, 1.6, 4], [1.2, 1.5, 4], [3, 3, 4]], 0.5, 0.8, { up: 3 });
   shockwave(shard.pos, 6, new THREE.Color(1.5, 1, 4), 0.6);
@@ -1404,11 +1409,22 @@ function updateReveal(dt) {
   }
 }
 
+// ---- RPG layer: quests, journal, compass, skills
+function stopInput() { joy.id = null; joy.dx = joy.dy = 0; draw.id = null; draw.pts = []; player.vel.set(0, 0, 0); for (const k in keys) keys[k] = false; }
+const LEVEL_HP = 8, LEVEL_MP = 6;
+const quests = createQuests({
+  flags, state, player, stopInput, sfx,
+  markers: {
+    shard: () => shard.pos, emberGate: () => ({ x: GEO.road.at(-1)[0], z: GEO.road.at(-1)[1] }), ember: () => GEO.ember,
+    marble: () => village.marble.pos, bun: () => village.npcs.bun.pos,
+  },
+  onLevel: () => { player.maxHp += LEVEL_HP; player.maxMp += LEVEL_MP; player.hp = player.maxHp; player.mp = player.maxMp; },
+});
 // ---- Brambleford: cottages, villagers, Whiskers, dialogue
 const village = createVillage({
-  scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard,
+  scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard, quests,
   toScreen: (x, y, z) => { const v = tmpV.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
-  stopInput: () => { joy.id = null; joy.dx = joy.dy = 0; draw.id = null; draw.pts = []; player.vel.set(0, 0, 0); for (const k in keys) keys[k] = false; },
+  stopInput,
   heal: () => {
     player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
     P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
@@ -1417,7 +1433,7 @@ const village = createVillage({
 });
 function storyBeat() { // scripted scenes that play when their moment comes
   if (state.mode !== 'play' || village.dialogue.active || player.dead) return;
-  if (!flags.intro) village.talk('intro', () => { flags.intro = true; banner('FOLLOW THE GLIMMER<small>past the square, to the northwest</small>', 3); });
+  if (!flags.intro) village.talk('intro', () => { flags.intro = true; quests.setStage('glimmer', 10); });
   else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; });
 }
 
@@ -1476,6 +1492,8 @@ function loadGame() {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { d = null; }
   if (!d || d.v !== 1) return false;
   Object.assign(flags, d.flags || {});
+  if (flags.intro && !flags.quests?.glimmer) { (flags.quests ||= {}).glimmer = flags.emberRoad ? 20 : 10; flags.tracked ||= 'glimmer'; } // older saves
+  const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
   world.restore(d.terrain); props.restore(d.props);
   player.pos.set(d.pos[0], 0, d.pos[1]); player.pos.y = groundAt(player.pos.x, player.pos.z);
@@ -1634,6 +1652,7 @@ function update(dtReal) {
       const R = REGIONS[reg]; state.region = reg; state.threat = R.threat;
       document.getElementById('wave').textContent = R.name;
       if (state.mode === 'play') banner(`${R.name}<small>${R.sub}</small>`, 2.4);
+      if (reg === 'ember' && quests.stage('glimmer') >= 20) quests.setStage('glimmer', 30);
     }
     if (state.mode === 'play') spawnerUpdate(dt);
   }
@@ -1645,6 +1664,7 @@ function update(dtReal) {
   }
   updateReveal(dt);
   village.update(dt, time);
+  quests.update(dtReal);
   if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
   roadStones.update(dt, oldRoad.progress, time);
@@ -1975,4 +1995,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };

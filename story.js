@@ -7,7 +7,7 @@ import { createDialogue, renderPortrait } from './dialogue.js';
 // and everything anybody says. Cute on the surface.
 
 export function createVillage(ctx) {
-  const { scene, renderer, gradientMap, groundAt, player, wizard, W, flags, state, camFocus, P } = ctx;
+  const { scene, renderer, gradientMap, groundAt, player, wizard, W, flags, state, camFocus, P, quests: Q } = ctx;
   const K = makeKit(gradientMap);
   const colliders = [], chimneys = [];
   const facing = (o) => new THREE.Vector3(Math.sin(o.rot), 0, Math.cos(o.rot));
@@ -49,6 +49,20 @@ export function createVillage(ctx) {
   colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
   const statuePos = statue.position.clone();
   statics.push(statue);
+
+  // the big old stump out west, where Bun's marble rolled
+  const STUMP = { x: -38, z: 22 };
+  {
+    const y = groundAt(STUMP.x, STUMP.z), wood = K.toon(0x7a4f32, 0.12), ring = K.toon(0xd9b48a, 0.15);
+    const st = K.mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.2, 14), wood, STUMP.x, y + 0.4, STUMP.z); scene.add(st); statics.push(st);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(1.08, 14), ring); top.rotation.x = -Math.PI / 2; top.position.set(STUMP.x, y + 1.01, STUMP.z); scene.add(top); statics.push(top);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, r = K.limb(new THREE.Vector3(STUMP.x + Math.cos(a) * 1.1, y + 0.3, STUMP.z + Math.sin(a) * 1.1), new THREE.Vector3(STUMP.x + Math.cos(a) * 1.9, y - 0.1, STUMP.z + Math.sin(a) * 1.9), 0.18, wood); scene.add(r); statics.push(r); }
+    colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2 });
+  }
+  const marble = { pos: new THREE.Vector3(STUMP.x + 2.6, 0, STUMP.z + 1.4) };
+  marble.pos.y = groundAt(marble.pos.x, marble.pos.z);
+  marble.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 1.6, 3.2) }));
+  marble.mesh.position.copy(marble.pos); marble.mesh.position.y += 0.18; scene.add(marble.mesh);
 
   const moteStar = houses.mote.group.userData.star;
   // chimney markers are empty objects: record their world positions before baking
@@ -100,6 +114,14 @@ export function createVillage(ctx) {
   const look = (x, z, t = 2.5) => ({ act: () => { camFocus.p.set(x, groundAt(x, z), z); camFocus.h = 0; lookHold = t; } });
   let lookHold = 0;
 
+  const bunTalk = () => flags.emberRoad
+      ? [L('bun', 'Did you make the stones glow?! Do it again! Do it AGAIN!'), L('mote', "I don't think I can, Bun. I don't think I did it at all.")]
+      : pick('bun', [
+        [L('bun', 'Mister Mote! Mister Mote!'), L('bun', 'Why does your cat have six legs?'), L('mote', 'Hm? Cats have six legs, Bun.'), L('whiskers', 'Mrow.'), L('bun', '...', { slow: true }), L('bun', 'Okay!')],
+        [L('bun', "I'm gonna be a wizard like you when I grow up! What spells do you know?"), L('mote', 'Oh, just little ones. Lines and circles. Nothing grand.'), L('bun', "Mum says the statue was a wizard too. She says he did something really bad."), L('bun', 'Or really good. She can\'t remember which.')],
+        [L('bun', "I'm circling the statue! If I stop, he might wake up!"), L('mote', 'Who told you that?'), L('bun', "Nobody! I just know.")],
+      ]);
+
   const SCRIPTS = {
     intro: () => [
       L('whiskers', 'Mrrrow.'),
@@ -137,13 +159,29 @@ export function createVillage(ctx) {
         [L('maple', "Mind the mist, dear. Things that live in the mist forget that they're supposed to stay there.")],
         [L('maple', "My husband went into the mist once. Or was it my sister? One of them. Lovely person.")],
       ]),
-    bun: () => flags.emberRoad
-      ? [L('bun', 'Did you make the stones glow?! Do it again! Do it AGAIN!'), L('mote', "I don't think I can, Bun. I don't think I did it at all.")]
-      : pick('bun', [
-        [L('bun', 'Mister Mote! Mister Mote!'), L('bun', 'Why does your cat have six legs?'), L('mote', 'Hm? Cats have six legs, Bun.'), L('whiskers', 'Mrow.'), L('bun', '...', { slow: true }), L('bun', 'Okay!')],
-        [L('bun', "I'm gonna be a wizard like you when I grow up! What spells do you know?"), L('mote', 'Oh, just little ones. Lines and circles. Nothing grand.'), L('bun', "Mum says the statue was a wizard too. She says he did something really bad."), L('bun', 'Or really good. She can\'t remember which.')],
-        [L('bun', "I'm circling the statue! If I stop, he might wake up!"), L('mote', 'Who told you that?'), L('bun', "Nobody! I just know.")],
-      ]),
+    bun: () => {
+      const st = Q.stage('marble');
+      if (st === 20 && Q.has('marble')) return [
+        L('mote', 'Bun! Is this yours?'),
+        L('bun', 'MY MARBLE!! You found it!'),
+        L('bun', "You're the best wizard ever. Here, you can have my best thing."),
+        L('n', 'Bun presses something into your hand. It is warm.', { act: () => { Q.take('marble'); Q.give('shell'); Q.setStage('marble', 100); } }),
+        L('bun', "I found it in Whiskers' bed!"),
+        L('whiskers', '...', { slow: true, act: () => { cat.mood = 'nervous'; } }),
+        L('whiskers', 'Mrow.'),
+      ];
+      if (st === 10) return [L('bun', 'Did you find it? It rolled past the flowers, by the big old stump. West!'), L('bun', "I'm not allowed past the flowers.")];
+      if (!st && ((flags.talks?.bun || 0) >= 1 || flags.emberRoad)) return [
+        L('bun', 'Mister Mote...'),
+        L('bun', "I lost my lucky marble. It rolled away past the flowers, by the big old stump, and I'm not allowed past the flowers.", {
+          choices: [
+            { text: "I'll find it", next: [L('bun', 'Really?! Thank you thank you thank you!', { act: () => Q.setStage('marble', 10) })] },
+            { text: 'Maybe later', next: [L('bun', 'Okay...'), L('n', 'Bun goes back to running in circles, but slower.')] },
+          ],
+        }),
+      ];
+      return bunTalk();
+    },
     hettie: () => flags.emberRoad
       ? [L('hettie', "Road's back, I hear. The wind's coming from that way now. Smells like smoke."), L('hettie', 'Old smoke. The kind that\'s been waiting.'), L('hettie', 'Here. Take a sweetbun for the road.', { act: ctx.heal })]
       : pick('hettie', [
@@ -264,6 +302,14 @@ export function createVillage(ctx) {
       P.spawn(tmp.x, tmp.y, tmp.z, (Math.random() - 0.5) * 0.3, 1.2, 0.2, 0.16, 0.14, 0.2, 0.8, 3, { drag: 0.4 });
     }
 
+    // Bun's marble
+    marble.mesh.visible = Q.stage('marble') === 10 && !Q.has('marble');
+    if (marble.mesh.visible) {
+      marble.mesh.position.y = marble.pos.y + 0.2 + Math.abs(Math.sin(time * 3)) * 0.12;
+      if (Math.random() < 0.15) P.spawn(marble.pos.x, marble.pos.y + 0.4, marble.pos.z, 0, 1, 0, 0.8, 1.6, 3.2, 0.15, 0.7, { drag: 1 });
+      if (state.mode === 'play' && Math.hypot(player.pos.x - marble.pos.x, player.pos.z - marble.pos.z) < 1.6) { Q.give('marble'); Q.setStage('marble', 20); }
+    }
+
     // nearest thing to talk to
     near = null;
     if (state.mode === 'play' && !player.dead) {
@@ -292,7 +338,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos },
+    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble,
     collide: (pos, r) => collideBoxes(colliders, pos, r),
     get near() { return near; },
   };

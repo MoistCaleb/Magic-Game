@@ -114,3 +114,19 @@ Everything that turns grotesque turns more *insect*, because it is all becoming 
 - **Bosses are the only things that transform live.** Each is a big story beat, fought in three scripted stages that peel back its cute shape into the bug underneath. The final boss is Whiskers itself, the same way: cat, mantis, then the thing under both.
 
 A roguelike-style ladder, then: commons to fight through, elites as tougher encounters guarding places worth reaching, bosses as story beats that also push the world's corruption tier up a step.
+
+## RPG layer (Skyrim-style)
+
+The story is an RPG first: you choose what to do, the world remembers it, and Mote gets stronger by doing things rather than by grinding a level number.
+
+- **Skills improve by use (built).** Each spell school (Arcane, Fire, Frost, Storm) gains experience from the damage it deals; each skill level adds 5% damage. Every three skill-ups is a character level (+8 health, +6 mana). Later: a perk constellation per school, picked at level-up (fireballs that split, frost that lingers, chains that jump further).
+- **Quests with stages (built).** A journal (button, or J) lists active and finished quests and the current objective; tap one to track it. A compass at the top points at the tracked objective. "Quest started / updated / complete" notices.
+  - Main quest: *The Glimmer* (find the shard, follow the road, explore Ember Hollow).
+  - Side quest: *Bun's Lucky Marble* (find it by the big old stump, bring it back, get the Shiny Shell, "found in Whiskers' bed").
+- **Pockets (built, small).** Quest items and keepsakes with a line of flavour text each. Later: consumables (sweetbuns, potions from brewing), hats with small bonuses, trinkets that change a spell.
+- **Next:**
+  - Side quests from every villager, each with a cosy surface and a dark under-layer, and dialogue choices whose answers are remembered (and sometimes come back).
+  - Places to discover off the road (shrines, ruins, a sealed well) that show "discovered" and go on the map.
+  - A map screen of the remembered land, mist and all.
+  - Elites guarding optional places with good loot; bosses as story beats.
+  - Reputation with the village that changes how people greet you (and what they won't say).

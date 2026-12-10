@@ -35,6 +35,10 @@ The game saves to the browser every 10 seconds and when you leave: where you are
 
 You are **Mote**, a tiny wizard, and **Whiskers** (a mantis who is sure it is a cat) follows you everywhere. Walk up to people and tap **TALK** (or press **E**) to chat; tap the box to move the conversation on. Hettie's sweetbuns heal you, and resting at home heals you and saves. The cottages and the square are protected from spell damage.
 
+## RPG
+
+Spell schools level up as you use them (each level is +5% damage; every three skill-ups is a character level with more health and mana). Open the **JOURNAL** (or press **J**) for quests, skills and what's in your pockets; tap a quest to track it, and the compass at the top points the way. Bun has a job for you.
+
 See `DESIGN.md` for the story and the plan.
 
 ## Code
@@ -44,6 +48,7 @@ See `DESIGN.md` for the story and the plan.
 - `props.js`: trees, rocks, flowers and Ember Hollow's dead trees and crystals; instanced, seeded per chunk, destructible
 - `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
 - `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low
+- `quests.js`: quests and stages, the journal, the compass, pocket items, and spell skills that level up by use
 - `dialogue.js`: the dialogue box (typewriter text, choices) and portraits rendered from the 3D models
 - `recognizer.js`: rune recognition (a variant of the $1 unistroke recognizer)
 - `lib/three/`: Three.js r170, vendored so the game works offline
