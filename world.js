@@ -44,9 +44,24 @@ export function rand(seed) { let s = seed >>> 0; return () => { s = Math.imul(s 
 export const GEO = {
   crater: { x: 0, z: 0, r: 60 },
   home: { x: 4, z: 8 },
-  road: [[6, 2], [24, 0], [44, -6], [64, -6], [84, -2], [104, 6], [124, 10], [142, 8]],
+  road: [[12, 4], [24, 0], [44, -6], [64, -6], [84, -2], [104, 6], [124, 10], [142, 8]],
   ember: { x: 156, z: 8, r: 38 },
+  // Brambleford: cottages around a little square with the statue
+  square: { x: -3, z: 8, r: 6 },
+  houses: [
+    { id: 'mote', x: 5, z: 0, rot: 0, w: 5.2, d: 4.2 },
+    { id: 'maple', x: -14, z: 2, rot: 0.55, w: 4.6, d: 4 },
+    { id: 'bakery', x: -11, z: 18, rot: Math.PI - 0.35, w: 5.6, d: 4.4 },
+    { id: 'empty', x: 15, z: 16, rot: Math.PI + 0.45, w: 4.4, d: 3.8 },
+  ],
 };
+// flat pads the village sits on (also protected from spell damage)
+export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 }))];
+export function padProtect(x, z) { // 0 on a pad (no deformation), 1 away from them
+  let k = 1;
+  for (const p of PADS) { const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2); if (d < p.r + 3) k = Math.min(k, smooth(p.r, p.r + 3, d)); }
+  return k;
+}
 const ROAD = GEO.road;
 // distance to the road polyline, and the position along it (metres)
 export function roadInfo(x, z) {
@@ -72,6 +87,11 @@ export function roadPoint(s) { // point at distance s along the road
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // base height and biome at a world position (before any spell damage)
+function padLevel(p) { // average unflattened height over the pad
+  let s = 0, n = 0; const save = PADS.splice(0);
+  for (let a = 0; a < 6.28; a += 0.8) for (const r of [0, p.r * 0.5, p.r]) { s += baseGround(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r).h; n++; }
+  PADS.push(...save); return s / n;
+}
 export function baseGround(x, z) {
   const r = Math.hypot(x - GEO.crater.x, z - GEO.crater.z);
   const n1 = fbm(x * 0.03, z * 0.03), n2 = fbm(x * 0.09 + 31, z * 0.09 - 17, 3);
@@ -88,6 +108,13 @@ export function baseGround(x, z) {
   const bed = Math.exp(-((ri.d / 3.2) ** 2));
   const roadH = bowl + plateau + n1 * 0.6 + emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) - plateau * 0.6);
   h += (roadH - h) * bed * 0.85;
+  // village pads: flatten towards a fixed level (the bowl's floor around the square)
+  let pw = 0, ph = 0, pm = 0; // blend overlapping pads by weight so neither cuts into the other
+  for (const p of PADS) {
+    const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2);
+    if (d < p.r + 4) { if (p.h === undefined) p.h = padLevel(p); const w = smooth(p.r + 4, p.r, d); pw += w; ph += w * p.h; pm = Math.max(pm, w); }
+  }
+  if (pw > 0) h += (ph / pw - h) * pm;
   return { h, road: bed, ember: emb, n: n2 };
 }
 
@@ -179,6 +206,7 @@ class Chunk {
       for (let i = i0; i <= i1; i++) {
         const px = this.x0 + i * CELL, dist = Math.sqrt((px - x) ** 2 + (pz - z) ** 2), d = dist / r, k = j * N + i;
         let dh = 0;
+        if (d < 1.6 && padProtect(px, pz) < 1) { const k2 = padProtect(px, pz); if (k2 <= 0) continue; if (d < 1) { const q = 1 - d * d; dh -= depth * q * q * k2; } if (dh) this.h[k] = Math.max(MIN_H, Math.min(MAX_H, this.h[k] + dh)); continue; }
         if (d < 1) { const q = 1 - d * d; dh -= depth * q * q; }
         if (rim && d > 0.55 && d < 1.6) dh += rim * Math.exp(-((d - 1.05) ** 2) / 0.05);
         if (dh) this.h[k] = Math.max(MIN_H, Math.min(MAX_H, this.h[k] + dh));

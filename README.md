@@ -31,6 +31,10 @@ Every spell changes the ground. Bolts chip it, lightning scars it, fireballs and
 
 The game saves to the browser every 10 seconds and when you leave: where you are, story progress, every crater and every broken tree.
 
+## Brambleford
+
+You are **Mote**, a tiny wizard, and **Whiskers** (a mantis who is sure it is a cat) follows you everywhere. Walk up to people and tap **TALK** (or press **E**) to chat; tap the box to move the conversation on. Hettie's sweetbuns heal you, and resting at home heals you and saves. The cottages and the square are protected from spell damage.
+
 See `DESIGN.md` for the story and the plan.
 
 ## Code
@@ -38,5 +42,8 @@ See `DESIGN.md` for the story and the plan.
 - `game.js`: rendering (Three.js with bloom), the wizard, spells and effects, roaming enemies, regions, the memory shard and road reveal, saving, input and HUD
 - `world.js`: the open world. Terrain chunks that load around the camera, geography (crater, road, Ember Hollow), craters and lava, the mist mask, and saving terrain damage
 - `props.js`: trees, rocks, flowers and Ember Hollow's dead trees and crystals; instanced, seeded per chunk, destructible
+- `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
+- `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low
+- `dialogue.js`: the dialogue box (typewriter text, choices) and portraits rendered from the 3D models
 - `recognizer.js`: rune recognition (a variant of the $1 unistroke recognizer)
 - `lib/three/`: Three.js r170, vendored so the game works offline

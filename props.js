@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHUNK, baseGround, fbm, rand, GEO } from './world.js';
+import { CHUNK, baseGround, fbm, rand, GEO, padProtect } from './world.js';
 
 // World props: trees, rocks, bushes, flowers, and the scorched things of Ember
 // Hollow. Each kind is one InstancedMesh; only props in loaded chunks that are
@@ -93,12 +93,14 @@ export function createProps(scene, world, toonGradient) {
     for (let i = 0; i < 90; i++) {
       const x = cx * CHUNK + r() * CHUNK, z = cz * CHUNK + r() * CHUNK, b = baseGround(x, z), roll = r(), rot = r() * Math.PI * 2, s = 0.8 + r() * 0.5;
       if (b.road > 0.08) continue;
-      if (Math.hypot(x - GEO.home.x, z - GEO.home.z) < 9) continue; // leave room for the cottage
+      if (padProtect(x, z) < 1) continue; // keep the cottages and the square clear
+      const inVillage = Math.hypot(x - GEO.square.x, z - GEO.square.z) < 26;
       let kind = null;
       if (b.ember > 0.5) kind = roll < 0.12 ? 'deadtree' : roll < 0.24 ? 'ashrock' : roll < 0.32 ? 'crystal' : null;
       else {
         const forest = fbm(x * 0.018 + 4, z * 0.018 - 9, 3);
-        if (forest > 0.12) kind = roll < 0.42 ? 'tree' : roll < 0.7 ? 'pine' : roll < 0.8 ? 'bush' : null;
+        if (inVillage) kind = roll < 0.12 ? 'bush' : roll < 0.4 ? 'flowers' : null; // gardens, no forest
+        else if (forest > 0.12) kind = roll < 0.42 ? 'tree' : roll < 0.7 ? 'pine' : roll < 0.8 ? 'bush' : null;
         else kind = roll < 0.05 ? 'tree' : roll < 0.09 ? 'rock' : roll < 0.2 ? 'bush' : roll < 0.42 ? 'flowers' : null;
       }
       if (!kind) continue;

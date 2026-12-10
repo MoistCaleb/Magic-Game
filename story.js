@@ -1,0 +1,315 @@
+import * as THREE from 'three';
+import { GEO } from './world.js';
+import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic } from './characters.js';
+import { createDialogue, renderPortrait } from './dialogue.js';
+
+// Brambleford: the cottages, the statue in the square, the villagers, Whiskers,
+// and everything anybody says. Cute on the surface.
+
+export function createVillage(ctx) {
+  const { scene, renderer, gradientMap, groundAt, player, wizard, W, flags, state, camFocus, P } = ctx;
+  const K = makeKit(gradientMap);
+  const colliders = [], chimneys = [];
+  const facing = (o) => new THREE.Vector3(Math.sin(o.rot), 0, Math.cos(o.rot));
+
+  // ---- cottages
+  const STYLE = {
+    mote: { wall: 0xd9d0ff, roof: 0x4f55e0, shutter: 0xff6f86, door: 0x5a3fa0, vane: true },
+    maple: { wall: 0xfff0d8, roof: 0xc0504d, shutter: 0x7fb069 },
+    bakery: { wall: 0xffe2b8, roof: 0x9a5a3a, shutter: 0x4a90c0, roofH: 2.6 },
+    empty: { wall: 0xbfb8c8, roof: 0x5a5468, lit: false, boarded: true },
+  };
+  const houses = {};
+  for (const h of GEO.houses) {
+    const c = makeCottage(K, { ...h, ...STYLE[h.id], y: groundAt(h.x, h.z) });
+    scene.add(c.group); colliders.push(c.collider); houses[h.id] = { ...h, ...c };
+    if (STYLE[h.id].lit !== false) chimneys.push(c.chimneyTop);
+  }
+  // spot just outside a cottage's door
+  const doorSpot = (h, out = 1.2) => { const f = facing(h); return new THREE.Vector3(h.x + f.x * (h.d / 2 + out) - Math.cos(h.rot) * h.w * 0.18, 0, h.z + f.z * (h.d / 2 + out) + Math.sin(h.rot) * h.w * 0.18); };
+
+  // ---- the square: cobbles, lanterns and the statue
+  const sq = GEO.square, sqY = groundAt(sq.x, sq.z);
+  const cobble = new THREE.Mesh(new THREE.CircleGeometry(sq.r, 40), K.toon(0xb9aa96, 0.1));
+  cobble.rotation.x = -Math.PI / 2; cobble.position.set(sq.x, sqY + 0.04, sq.z); scene.add(cobble);
+  const ringStone = new THREE.Mesh(new THREE.RingGeometry(sq.r - 0.35, sq.r, 40), K.toon(0x8a7c6c, 0.1));
+  ringStone.rotation.x = -Math.PI / 2; ringStone.position.set(sq.x, sqY + 0.06, sq.z); scene.add(ringStone);
+  const statics = [cobble, ringStone, ...Object.values(houses).map(h => h.group)];
+  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.6) });
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4, x = sq.x + Math.cos(a) * (sq.r + 0.8), z = sq.z + Math.sin(a) * (sq.r + 0.8), y = groundAt(x, z);
+    const post = K.box(0.14, 2.2, 0.14, K.toon(0x3a2c44, 0.1), x, y + 1.1, z, 0.04); scene.add(post); statics.push(post);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), lampMat); lamp.position.set(x, y + 2.3, z); scene.add(lamp); statics.push(lamp);
+    const cap = K.box(0.5, 0.1, 0.5, K.toon(0x3a2c44, 0.1), x, y + 2.56, z, 0.03); scene.add(cap); statics.push(cap);
+    colliders.push({ x, z, rot: 0, hw: 0.2, hd: 0.2 });
+  }
+  // The statue: a stone copy of Mote himself, three times his size, face worn smooth.
+  const statue = new THREE.Group();
+  {
+    const stone = K.toon(0xb8ae9e, 0.08), moss = K.toon(0x7f9a5e, 0.1);
+    const plinth = K.box(2.6, 1.3, 2.6, stone, 0, 0.65, 0); statue.add(plinth);
+    statue.add(K.box(3.0, 0.3, 3.0, K.toon(0x857e98, 0.1), 0, 0.15, 0));
+    const plaque = K.box(1.3, 0.5, 0.08, K.toon(0x8a6a3a, 0.2), 0, 0.7, 1.32, 0.03); statue.add(plaque);
+    const copy = W.rig.clone(true);
+    const faceParts = new Set([...W.eyes, ...W.arcs, W.mouth, W.mouthO, W.charm, W.staffStar]);
+    const origs = []; W.rig.traverse(o => origs.push(o));
+    let k = 0;
+    copy.traverse(o => {
+      const src = origs[k++];
+      if (faceParts.has(src)) { o.visible = false; return; }
+      if (!o.isMesh) return;
+      if (o.geometry === W.hatCone.geo) o.geometry = W.hatCone.geo.clone(); // freeze the flop
+      if (!o.material.isShaderMaterial) o.material = (src.parent === W.rig && src.geometry?.type === 'SphereGeometry' && o.position.y < 0.2) ? moss : stone;
+    });
+    copy.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.transparent) o.visible = false; }); // blush
+    // the staff raised high, the off hand out, as if holding something back
+    const st = copy.children.find(c => c.isGroup && c.position.x > 0.8);
+    if (st) { st.rotation.z = -0.25; st.position.y = 0.35; }
+    copy.scale.setScalar(2.0); copy.position.y = 1.3; statue.add(copy);
+    statue.position.set(sq.x, sqY, sq.z); statue.rotation.y = 0.25; scene.add(statue);
+    colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
+  }
+  const statuePos = statue.position.clone();
+  statics.push(statue);
+
+  const moteStar = houses.mote.group.userData.star;
+  // chimney markers are empty objects: record their world positions before baking
+  for (const c of chimneys) c.updateMatrixWorld(true);
+  const smokeAt = chimneys.map(c => c.getWorldPosition(new THREE.Vector3()));
+  bakeStatic(scene, statics);
+
+  // ---- Whiskers
+  const cat = makeMantis(K);
+  cat.pos = new THREE.Vector3(player.pos.x - 1.5, 0, player.pos.z + 1); cat.vel = new THREE.Vector3(); cat.mood = 'idle';
+  scene.add(cat.group);
+
+  // ---- villagers
+  const npcs = {
+    maple: { v: makeVillager(K, { outfit: 0x8a6bc0, hair: 0xe4e0ee, trim: 0xd36f7a, eyes: 'arc', style: 'bun', prop: 'cane', scale: 1.05 }), home: { x: -10.8, z: 6.8 }, r: 2.8 },
+    bun: { v: makeVillager(K, { outfit: 0xffd84a, hair: 0xa0603a, style: 'ears', scale: 0.82 }), home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
+    hettie: { v: makeVillager(K, { outfit: 0x6aa86a, hair: 0x7a3a2a, trim: 0xe05a5a, style: 'kerchief', prop: 'pin', scale: 1.2 }), home: { x: -8.6, z: 14.2 }, r: 2.8 },
+  };
+  for (const id in npcs) {
+    const n = npcs[id]; n.id = id; n.pos = new THREE.Vector3(n.home.x, 0, n.home.z); n.yaw = 0;
+    n.v.group.position.copy(n.pos); scene.add(n.v.group);
+  }
+
+  // ---- portraits (rendered once from the models)
+  const P0 = (obj, o) => renderPortrait(THREE, renderer, obj, o);
+  const portraits = {};
+  function makePortraits() {
+    portraits.mote = P0(wizard, { y: 2.0, dist: 4.4 });
+    portraits.whiskers = P0(cat.group, { y: 1.25, dist: 2.3, look: 1.15 });
+    portraits.maple = P0(npcs.maple.v.group, { y: 1.35, dist: 3.4 });
+    portraits.bun = P0(npcs.bun.v.group, { y: 1.15, dist: 3.0 });
+    portraits.hettie = P0(npcs.hettie.v.group, { y: 1.5, dist: 3.6 });
+    Object.assign(cast.mote, { portrait: portraits.mote }); Object.assign(cast.whiskers, { portrait: portraits.whiskers });
+    Object.assign(cast.maple, { portrait: portraits.maple }); Object.assign(cast.bun, { portrait: portraits.bun }); Object.assign(cast.hettie, { portrait: portraits.hettie });
+  }
+  const cast = {
+    mote: { name: 'Mote', color: '#aab4ff' },
+    whiskers: { name: 'Whiskers', color: '#b6f07a' },
+    maple: { name: 'Old Maple', color: '#ffb3d0' },
+    bun: { name: 'Bun', color: '#ffe066' },
+    hettie: { name: 'Hettie', color: '#ffb877' },
+    n: { name: '' },
+  };
+  const dlg = createDialogue(cast);
+
+  // ---- scripts. `talks` counts visits so lines move on; flags change what people know.
+  const L = (who, text, extra) => ({ who, text, ...extra });
+  const pick = (id, sets) => { const talks = flags.talks || (flags.talks = {}); const n = talks[id] = (talks[id] || 0) + 1; return sets[Math.min(n, sets.length) - 1]; };
+  const look = (x, z, t = 2.5) => ({ act: () => { camFocus.p.set(x, groundAt(x, z), z); camFocus.h = 0; lookHold = t; } });
+  let lookHold = 0;
+
+  const SCRIPTS = {
+    intro: () => [
+      L('whiskers', 'Mrrrow.'),
+      L('mote', "Morning, Whiskers! Did you sleep on the roof again?"),
+      L('whiskers', 'Mrow.'),
+      L('mote', "Me neither. I had the strangest dream. There was fire, and a road, and somebody kept shouting a name..."),
+      L('mote', "...Oh well! It's gone now."),
+      L('whiskers', '...', { slow: true, act: () => { cat.mood = 'nervous'; } }),
+      L('whiskers', 'Mrrp! Mrrp!', { act: () => { cat.mood = 'talk'; camFocus.p.copy(ctx.shard.pos); camFocus.h = 0; lookHold = 3.5; } }),
+      L('mote', "Hm? What's that sparkly thing past the square? Was that always there?"),
+      L('whiskers', 'Mrow.'),
+      L('mote', "Alright, alright, I'll go look. Honestly. Who's the wizard here?", { act: () => { cat.mood = 'idle'; } }),
+    ],
+    afterShard: () => [
+      L('mote', "Whiskers! Did you see that? The road just... came back!"),
+      L('whiskers', '......', { slow: true, act: () => { cat.mood = 'nervous'; } }),
+      L('mote', "I've walked it before. I know I have. There were... more people. And it was very loud."),
+      L('whiskers', 'Meow.', { slow: true }),
+      L('n', "That was the first time Whiskers ever said \"meow\" instead of \"mrow\". It sounded practised."),
+      L('mote', "...Right. Probably nothing. Let's see where it goes!", { act: () => { cat.mood = 'idle'; } }),
+    ],
+    whiskers: () => pick('whiskers', [
+      [L('whiskers', 'Mrrrow.'), L('mote', "Who's a good cat? You are."), L('whiskers', 'Mrow!')],
+      [L('n', 'Whiskers is cleaning a foreleg. The foreleg is serrated.'), L('mote', '...Good kitty.')],
+      [L('mote', 'Whiskers, how long have we been together?'), L('whiskers', '...', { slow: true }), L('whiskers', 'Mrow.'), L('mote', 'Feels like forever, doesn\'t it.')],
+      [L('whiskers', 'Mrrp.'), L('n', 'Whiskers headbutts your shin. It is surprisingly heavy.')],
+    ]),
+    maple: () => flags.emberRoad
+      ? pick('maple2', [
+        [L('maple', "Mote, dear. The road to the east. Was that there yesterday?"), L('mote', "I think it was always there. We just forgot it."), L('maple', "Forgot a whole road? Don't be silly, dear."), L('maple', "...I'm going to go and lie down.")],
+        [L('maple', "If you go out that way, bring a scarf. And come back, dear. People who go out that way don't always come back the same.")],
+      ])
+      : pick('maple', [
+        [L('maple', 'Mote, dear! Out for a walk?'), L('mote', 'Maple, how long have I lived in Brambleford?'), L('maple', 'Oh, since always, dear.'), L('maple', '...', { slow: true }), L('maple', 'Since always.'), L('maple', 'Isn\'t that a lovely hat.')],
+        [L('maple', "Mind the mist, dear. Things that live in the mist forget that they're supposed to stay there.")],
+        [L('maple', "My husband went into the mist once. Or was it my sister? One of them. Lovely person.")],
+      ]),
+    bun: () => flags.emberRoad
+      ? [L('bun', 'Did you make the stones glow?! Do it again! Do it AGAIN!'), L('mote', "I don't think I can, Bun. I don't think I did it at all.")]
+      : pick('bun', [
+        [L('bun', 'Mister Mote! Mister Mote!'), L('bun', 'Why does your cat have six legs?'), L('mote', 'Hm? Cats have six legs, Bun.'), L('whiskers', 'Mrow.'), L('bun', '...', { slow: true }), L('bun', 'Okay!')],
+        [L('bun', "I'm gonna be a wizard like you when I grow up! What spells do you know?"), L('mote', 'Oh, just little ones. Lines and circles. Nothing grand.'), L('bun', "Mum says the statue was a wizard too. She says he did something really bad."), L('bun', 'Or really good. She can\'t remember which.')],
+        [L('bun', "I'm circling the statue! If I stop, he might wake up!"), L('mote', 'Who told you that?'), L('bun', "Nobody! I just know.")],
+      ]),
+    hettie: () => flags.emberRoad
+      ? [L('hettie', "Road's back, I hear. The wind's coming from that way now. Smells like smoke."), L('hettie', 'Old smoke. The kind that\'s been waiting.'), L('hettie', 'Here. Take a sweetbun for the road.', { act: ctx.heal })]
+      : pick('hettie', [
+        [L('hettie', 'Mote! There you are. Sweetbun, fresh out of the oven.', { act: ctx.heal }), L('n', 'You feel warm all the way down.'), L('hettie', "Don't tell Maple, she thinks I put rosemary in everything.")],
+        [L('hettie', 'Funny thing, that statue. Been in the square since before there was a square.', look(sq.x, sq.z)), L('hettie', 'Every spring we carve a name on the plaque, and every year it\'s worn off by autumn.'), L('hettie', "Same hat as yours, though! Ha! Maybe it's your grandad.")],
+        [L('hettie', 'Sweetbun?', { act: ctx.heal }), L('mote', "You're too kind, Hettie."), L('hettie', "Somebody has to be.")],
+      ]),
+    statue: () => [
+      L('n', 'A stone wizard, three times your height. Its face has been rubbed perfectly smooth.'),
+      L('n', 'The plaque reads:  V · · · · ·   H · · · · · · · E'),
+      flags.emberRoad ? L('n', 'For a moment, the stone feels warm under your hand.', { slow: true }) : L('mote', 'Funny. My hat\'s nicer.'),
+    ],
+    empty: () => pick('empty', [
+      [L('n', 'The door is locked. From the inside.'), L('n', 'Nobody has lived here for as long as anyone can remember.'), L('mote', '...Then who locked it?')],
+      [L('n', 'The door is still locked.'), L('n', 'Something on the other side shifts its weight.', { slow: true })],
+      [L('n', 'Locked.')],
+    ]),
+    mote: () => [
+      L('n', 'Home. It smells of ink and dried lavender.', {
+        choices: [
+          { text: 'Rest a while', next: [L('n', 'You rest by the window. Whiskers watches you the whole time.', { act: () => { ctx.heal(); ctx.saveGame(); } }), L('n', 'It does not blink.')] },
+          { text: 'Leave', next: null },
+        ],
+      }),
+    ],
+  };
+
+  // things you can talk to: [id, getPosition, range, label]
+  const targets = [
+    { id: 'whiskers', at: () => cat.pos, r: 2.2 },
+    { id: 'maple', at: () => npcs.maple.pos, r: 2.8 },
+    { id: 'bun', at: () => npcs.bun.pos, r: 2.6 },
+    { id: 'hettie', at: () => npcs.hettie.pos, r: 2.8 },
+    { id: 'statue', at: () => statuePos, r: 3.6 },
+    { id: 'mote', at: (() => { const p = doorSpot(houses.mote, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
+    { id: 'empty', at: (() => { const p = doorSpot(houses.empty, 0.6); return () => p; })(), r: 1.8, label: 'KNOCK' },
+  ];
+
+  // ---- talk button
+  const btn = document.createElement('div');
+  btn.id = 'talk'; btn.className = 'hidden';
+  document.getElementById('hud').appendChild(btn);
+  let near = null;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (near) talk(near.id); });
+  addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && near && state.mode === 'play' && !dlg.active) talk(near.id); });
+
+  let speakerId = null;
+  function talk(id, after) {
+    if (dlg.active) return;
+    ctx.stopInput();
+    state.mode = 'dialogue';
+    speakerId = id;
+    btn.classList.add('hidden');
+    const lines = SCRIPTS[id]();
+    dlg.run(lines, () => { state.mode = 'play'; speakerId = null; lookHold = 0; cat.mood = 'idle'; if (after) after(); ctx.saveGame(); }, (line) => {
+      const n = npcs[line.who]; if (n) n.v.talk = Math.min(2.5, line.text.length / 30 + 0.4);
+    });
+  }
+
+  const tmp = new THREE.Vector3();
+  function speakerPos(id) {
+    if (id === 'whiskers') return cat.pos;
+    if (npcs[id]) return npcs[id].pos;
+    const t = targets.find(t => t.id === id); return t ? t.at() : player.pos;
+  }
+
+  // ---- per-frame
+  let smokeT = 0;
+  function update(dt, time) {
+    // Whiskers: trot after Mote, a little behind and to the left
+    const f = player.facing, bx = Math.sin(f), bz = Math.cos(f);
+    let tx = player.pos.x - bx * 1.6 - bz * 1.3, tz = player.pos.z - bz * 1.6 + bx * 1.3;
+    if (state.mode === 'dialogue') { tx = player.pos.x - bz * 1.6 + bx * 0.6; tz = player.pos.z + bx * 1.6 + bz * 0.6; }
+    const dx = tx - cat.pos.x, dz = tz - cat.pos.z, d = Math.hypot(dx, dz);
+    if (d > 18) { cat.pos.set(tx, 0, tz); cat.vel.set(0, 0, 0); }
+    const want = d > 0.7 ? Math.min(10, (d - 0.5) * 3.2) : 0;
+    const vx = d > 0.01 ? dx / d * want : 0, vz = d > 0.01 ? dz / d * want : 0;
+    cat.vel.x += (vx - cat.vel.x) * Math.min(1, dt * 6); cat.vel.z += (vz - cat.vel.z) * Math.min(1, dt * 6);
+    cat.pos.addScaledVector(cat.vel, dt);
+    collideBoxes(colliders, cat.pos, 0.35);
+    cat.pos.y = groundAt(cat.pos.x, cat.pos.z);
+    const sp = Math.hypot(cat.vel.x, cat.vel.z);
+    cat.group.position.copy(cat.pos);
+    const toP = Math.atan2(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z);
+    const yaw = sp > 0.8 ? Math.atan2(cat.vel.x, cat.vel.z) : (state.mode === 'dialogue' || Math.hypot(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z) < 4 ? toP : cat.group.rotation.y);
+    let dr = yaw - cat.group.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    cat.group.rotation.y += dr * Math.min(1, dt * 8);
+    const mood = dlg.active && dlg.speaker === 'whiskers' && cat.mood === 'idle' ? 'talk' : cat.mood;
+    animMantis(cat, dt, time, sp, mood);
+
+    // villagers
+    for (const id in npcs) {
+      const n = npcs[id];
+      const pd = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
+      if (id === 'bun' && speakerId !== 'bun' && pd > 3.5) { // Bun runs laps around the statue
+        n.orbit += dt * 0.55;
+        n.pos.set(sq.x + Math.cos(n.orbit) * 3.6, 0, sq.z + Math.sin(n.orbit) * 3.6);
+        n.yaw = Math.atan2(-Math.sin(n.orbit), Math.cos(n.orbit));
+      } else if (pd < 7 || speakerId === id) n.yaw = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
+      else n.yaw = Math.atan2(sq.x - n.pos.x, sq.z - n.pos.z);
+      n.pos.y = groundAt(n.pos.x, n.pos.z);
+      n.v.group.position.copy(n.pos);
+      let dr2 = n.yaw - n.v.group.rotation.y; dr2 = Math.atan2(Math.sin(dr2), Math.cos(dr2));
+      n.v.group.rotation.y += dr2 * Math.min(1, dt * 6);
+      animVillager(n.v, dt, time, 0, id === 'bun' && speakerId !== 'bun' && pd > 3.5 ? 1 : 0);
+    }
+    // the statue's weathervane star spins; chimneys smoke
+    if (moteStar) moteStar.rotation.y += dt * 0.8;
+    if ((smokeT -= dt) < 0) {
+      smokeT = 0.18;
+      tmp.copy(smokeAt[(Math.random() * smokeAt.length) | 0]);
+      P.spawn(tmp.x, tmp.y, tmp.z, (Math.random() - 0.5) * 0.3, 1.2, 0.2, 0.16, 0.14, 0.2, 0.8, 3, { drag: 0.4 });
+    }
+
+    // nearest thing to talk to
+    near = null;
+    if (state.mode === 'play' && !player.dead) {
+      let best = 1e9;
+      for (const t of targets) {
+        const p = t.at(), dd = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+        if (dd < t.r && dd < best) { best = dd; near = t; }
+      }
+    }
+    if (near) {
+      const p = near.at(), s = ctx.toScreen(p.x, groundAt(p.x, p.z) + (near.id === 'statue' ? 4 : near.id === 'whiskers' ? 1.6 : 2.6), p.z);
+      btn.textContent = near.label || 'TALK';
+      btn.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
+      btn.classList.remove('hidden');
+    } else btn.classList.add('hidden');
+
+    // camera: frame whoever is talking with Mote
+    dlg.update(dt);
+    if (dlg.active) {
+      if ((lookHold -= dt) <= 0) {
+        const sp2 = speakerPos(speakerId && dlg.speaker === 'mote' ? speakerId : (dlg.speaker === 'n' ? speakerId : dlg.speaker) || speakerId);
+        camFocus.p.set((sp2.x + player.pos.x) / 2, player.pos.y, (sp2.z + player.pos.z) / 2 + 2.2); camFocus.h = 0; // nudged so faces sit above the box
+      }
+      camFocus.hold = 0.3; camFocus.full = true; camFocus.zoom = -3;
+    } else if (camFocus.zoom) { camFocus.full = false; camFocus.zoom = 0; }
+  }
+
+  return {
+    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos },
+    collide: (pos, r) => collideBoxes(colliders, pos, r),
+    get near() { return near; },
+  };
+}

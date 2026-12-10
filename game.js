@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { recognize } from './recognizer.js';
 import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
+import { createVillage } from './story.js';
 
 // =====================================================================
 //  CONFIG
@@ -1403,13 +1404,30 @@ function updateReveal(dt) {
   }
 }
 
+// ---- Brambleford: cottages, villagers, Whiskers, dialogue
+const village = createVillage({
+  scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard,
+  toScreen: (x, y, z) => { const v = tmpV.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
+  stopInput: () => { joy.id = null; joy.dx = joy.dy = 0; draw.id = null; draw.pts = []; player.vel.set(0, 0, 0); for (const k in keys) keys[k] = false; },
+  heal: () => {
+    player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
+    P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
+  },
+  saveGame: () => saveGame(),
+});
+function storyBeat() { // scripted scenes that play when their moment comes
+  if (state.mode !== 'play' || village.dialogue.active || player.dead) return;
+  if (!flags.intro) village.talk('intro', () => { flags.intro = true; banner('FOLLOW THE GLIMMER<small>past the square, to the northwest</small>', 3); });
+  else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; });
+}
+
 function respawn() {
   for (const e of enemies) despawn(e);
   for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
   player.hp = player.maxHp; player.mp = player.maxMp; player.dead = false; player.iframes = 2;
   player.pos.set(GEO.home.x, 0, GEO.home.z); player.pos.y = groundAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0);
   wizard.visible = true; state.mode = 'play'; state.spawnT = 4;
-  camTarget.copy(player.pos);
+  camTarget.copy(player.pos); village.cat.pos.set(player.pos.x - 1.5, 0, player.pos.z + 1);
   banner('YOU WAKE IN BRAMBLEFORD<small>was it a dream?</small>', 3);
 }
 
@@ -1465,7 +1483,7 @@ function loadGame() {
   camTarget.copy(player.pos); world.stream(player.pos.x, player.pos.z, true);
   return true;
 }
-let saveT = 0;
+let saveT = 0, storyT = 0;
 addEventListener('pagehide', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 const hasSave = !!localStorage.getItem(SAVE_KEY);
@@ -1475,7 +1493,9 @@ function beginPlay(fresh) {
   document.getElementById('start').classList.add('hidden');
   const loaded = !fresh && loadGame();
   state.mode = 'play'; state.spawnT = 3;
-  banner(loaded ? 'WELCOME BACK<small>the mist hasn\'t moved. probably.</small>' : 'BRAMBLEFORD<small>the air smells of rain and old smoke</small>', 3);
+  village.cat.pos.set(player.pos.x - 1.5, 0, player.pos.z + 1);
+  storyT = flags.intro ? 0 : 2.6;
+  if (flags.intro) banner(loaded ? 'WELCOME BACK<small>the mist hasn\'t moved. probably.</small>' : 'BRAMBLEFORD<small>the air smells of rain and old smoke</small>', 3);
 }
 document.getElementById('newGame').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
@@ -1541,6 +1561,7 @@ function update(dtReal) {
       else { player.pos.x = ox; player.pos.z = oz; }
     }
     props.collide(player.pos, 0.45);
+    village.collide(player.pos, 0.45);
     player.pos.y = groundAt(player.pos.x, player.pos.z);
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
@@ -1623,6 +1644,8 @@ function update(dtReal) {
     if (state.mode === 'play' && Math.hypot(player.pos.x - shard.pos.x, player.pos.z - shard.pos.z) < 2.2) revealEmberRoad();
   }
   updateReveal(dt);
+  village.update(dt, time);
+  if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
   roadStones.update(dt, oldRoad.progress, time);
   mist.update(player.pos.x, player.pos.z);
@@ -1684,6 +1707,7 @@ function update(dtReal) {
     e.pos.x += (want.x * spd + e.vel.x) * dt;
     e.pos.z += (want.z * spd + e.vel.z) * dt;
     if (world.knownAt(e.pos.x, e.pos.z) < 0.6) { e.pos.x = eox; e.pos.z = eoz; }
+    village.collide(e.pos, e.radius);
     e.phase += dt;
     const gy = groundAt(e.pos.x, e.pos.z);
     e.pos.y = gy + e.T.y;
@@ -1780,7 +1804,7 @@ function update(dtReal) {
     const w = camFocus.w, dx = camFocus.p.x - fx, dz = camFocus.p.z - fz;
     const share = camFocus.full ? 1 : 0.5;
     fx += dx * share * w; fz += dz * share * w; fy += (camFocus.p.y - fy) * share * w;
-    extra = camFocus.full ? w * 9 : w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
+    extra = camFocus.full ? w * (camFocus.zoom || 9) : w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
   }
   camTarget.x += (fx - camTarget.x) * cl; camTarget.z += (fz - camTarget.z) * cl;
   camTarget.y += (fy - camTarget.y) * cl * 0.6;
@@ -1946,8 +1970,9 @@ function prewarm() {
 }
 player.pos.set(GEO.home.x, groundAt(GEO.home.x, GEO.home.z), GEO.home.z);
 prewarm();
+bendHat(-1.15, 0); village.makePortraits();
 camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };

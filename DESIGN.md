@@ -70,10 +70,21 @@ Technique: one base model per family plus procedural mutation layers (extra eyes
 
 The wave arena is replaced by open-world combat; its spells, effects and terrain carry over.
 
-1. **Foundations** (done: open world, roaming enemies, mist edge and road reveal, saving; dialogue, NPCs and interact prompts still to do): an open world from streamed terrain chunks (with damage saved per chunk), roaming enemies in place of waves, saving to local storage, dialogue boxes with portraits, interact prompts, NPCs, and the mist edge with roads that appear.
-2. **Brambleford + the familiar:** walk around the village, talk to people, the first quest, the tutorial runes (line, V). The familiar follows and talks.
+1. **Foundations** (done): an open world from streamed terrain chunks (with damage saved per chunk), roaming enemies in place of waves, saving to local storage, dialogue boxes with portraits, interact prompts, NPCs, and the mist edge with roads that appear.
+2. **Brambleford + the familiar** (started: the village, three villagers, the statue, Whiskers, dialogue, the opening scene; the first quest and rune tutorial still to do): walk around the village, talk to people, the first quest, the tutorial runes (line, V). The familiar follows and talks.
 3. **Ember Hollow slice:** the road appears, learn a new earth rune (raise ground), a lava puzzle, dig up the first mural (memory fragment #1), the first three-phase boss.
 4. **Cosy loops:** brewing minigame, hats.
 5. **Enemy tier system:** mutation layers; switch tier with story flags.
 
-Open questions: the wizard's name, the familiar's species and name, and what the Hollow actually is.
+Open questions: what the Hollow actually is.
+
+## Names and cast
+
+- **Mote**: the wizard, as the village knows him. Cheerful, a little vague, sure he has always lived here.
+- **Vesper Hollowmere**: who he was. Nobody remembers the name. The statue's plaque wears it off every year: `V····· H·······E`.
+- **Whiskers**: his familiar, a praying mantis who is completely certain it is a cat. Collar, bell, says "mrow", grooms its serrated forelegs. It knows exactly who Mote was and is keeping very quiet about it. After the first memory it says "meow" for the first time, and it sounds practised.
+- **Old Maple**: kindly, forgetful in a way that is starting to look like a pattern. "Since always, dear."
+- **Bun**: a kid in a bunny hood who runs laps round the statue "so he doesn't wake up".
+- **Hettie**: the baker. Gives out sweetbuns (full heal). Tells you about the statue.
+- **The statue**: a stone Mote, three times his size, face rubbed smooth, staff raised. Nobody finds this strange.
+- **The empty cottage**: locked from the inside.

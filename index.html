@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#06030d">
 <title>Runecaster</title>
-<meta name="claude:search" content="A real-time 3D wizard arena game for phones. Move with a virtual joystick and draw rune shapes on screen to cast spells: fireball, frost nova, chain lightning, meteor storm and arcane bolts. Glowing neon effects on a dark rune-circle arena, with waves of monsters. A gesture-casting action game similar to a twin-stick arena survival game.">
+<meta name="claude:search" content="A cute-but-dark open-world wizard RPG for phones. Play Mote, a tiny chibi wizard in the village of Brambleford with Whiskers, a mantis who insists it is a cat. Move with a virtual joystick, draw runes to cast spells, talk to villagers, and recover lost memories that bring roads back out of the mist.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #06030d; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e9e3ff; overscroll-behavior: none; }
@@ -57,6 +57,25 @@
   .newgame { margin-top: 14px; font-size: 12px; letter-spacing: .2em; opacity: .55; text-decoration: underline; padding: 8px 14px; }
   .go { margin-top: 18px; font-weight: 900; letter-spacing: .3em; font-size: 18px; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
+  /* dialogue */
+  #dlg { position: fixed; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding: 0 max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .dbox { width: min(100%, 680px); display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 18px;
+    background: linear-gradient(180deg, rgba(42,30,82,.94), rgba(22,14,46,.96)); border: 2px solid rgba(201,179,255,.45); box-shadow: 0 6px 30px rgba(0,0,0,.5), inset 0 0 22px rgba(140,110,255,.15); animation: dpop .18s ease-out; }
+  @keyframes dpop { from { transform: translateY(14px) scale(.97); opacity: 0; } }
+  .dport { flex: none; width: clamp(64px, 18vw, 96px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 2px solid #c9b3ff; background: #3a2c66; }
+  .dport img { width: 100%; height: 100%; display: block; }
+  .dmain { flex: 1; min-width: 0; position: relative; min-height: 64px; }
+  .dname { font-weight: 900; letter-spacing: .08em; font-size: 14px; margin-bottom: 4px; text-shadow: 0 0 10px currentColor; }
+  .dname:empty { display: none; }
+  .dname:empty + .dtext { font-style: italic; color: #d8cfee; }
+  .dtext { font-size: clamp(15px, 4vw, 18px); line-height: 1.4; color: #fff6ee; min-height: 2.8em; padding-right: 14px; }
+  .dnext { position: absolute; right: 0; bottom: -2px; font-size: 12px; color: #c9b3ff; animation: pulse 1s ease-in-out infinite; }
+  .dchoices { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .dchoice { padding: 8px 14px; border-radius: 12px; background: rgba(140,110,255,.25); border: 1px solid rgba(201,179,255,.6); font-weight: 700; font-size: 14px; }
+  #talk { position: absolute; left: 0; top: 0; pointer-events: auto; padding: 8px 14px; border-radius: 16px; font-weight: 900; font-size: 13px; letter-spacing: .12em;
+    background: rgba(255,246,230,.95); color: #3a2466; border: 2px solid #1a0f2e; box-shadow: 0 3px 0 #1a0f2e, 0 0 16px rgba(255,220,150,.6); animation: bob 1.2s ease-in-out infinite; }
+  #talk::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -7px; border: 7px solid transparent; border-top-color: #1a0f2e; border-bottom: 0; }
+  @keyframes bob { 50% { margin-top: -5px; } }
   .hidden { display: none !important; }
 </style>
 <script type="importmap">
