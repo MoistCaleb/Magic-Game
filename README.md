@@ -40,7 +40,7 @@ See `DESIGN.md` for the story and the plan.
 ## Code
 
 - `game.js`: rendering (Three.js with bloom), the wizard, spells and effects, roaming enemies, regions, the memory shard and road reveal, saving, input and HUD
-- `world.js`: the open world. Terrain chunks that load around the camera, geography (crater, road, Ember Hollow), craters and lava, the mist mask, and saving terrain damage
+- `world.js`: the open world. Terrain chunks with a painted ground shader (grass tufts, flowers, dirt road), that load around the camera, geography (crater, road, Ember Hollow), craters and lava, the mist mask, and saving terrain damage
 - `props.js`: trees, rocks, flowers and Ember Hollow's dead trees and crystals; instanced, seeded per chunk, destructible
 - `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
 - `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low

@@ -107,4 +107,10 @@ Everything that turns grotesque turns more *insect*, because it is all becoming 
 3. **Clearly bugs**: mandibles that open sideways, segmented bodies, chitin plates where the fur was, compound-eye clusters, clicking audio.
 4. **Should not exist**: amorphous masses of legs, wings and mandibles with no fixed shape, vertex-wobbling chitin, too many eyes, moving in a skitter that ignores the floor.
 
-Bosses run through these tiers in one fight across their three phases. The final reveal is Whiskers itself, the same way: cat, mantis, then the thing under both.
+### Who changes, and how
+
+- **Commons** (weak, plentiful) and **elites** (rarer, tougher, a modifier or two) never transform in front of you. They simply *are* further along each time the story moves on: the world's corruption tier is a story flag, and every creature spawned after it changes is built at that tier.
+- **NPCs drift the same way.** Villagers pick up bug traits as the story progresses, a little at a time, and nobody remarks on it: Maple's fingers have one joint too many, Bun's hood ears start to look like antennae, Hettie's sweetbuns have something in them that clicks. Their dialogue stays cheerful.
+- **Bosses are the only things that transform live.** Each is a big story beat, fought in three scripted stages that peel back its cute shape into the bug underneath. The final boss is Whiskers itself, the same way: cat, mantis, then the thing under both.
+
+A roguelike-style ladder, then: commons to fight through, elites as tougher encounters guarding places worth reaching, bosses as story beats that also push the world's corruption tier up a step.

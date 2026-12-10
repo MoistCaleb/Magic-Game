@@ -121,15 +121,6 @@ export function baseGround(x, z) {
 // ---------------------------------------------------------------------------
 // Shared terrain material
 // ---------------------------------------------------------------------------
-function makeDetailTexture() {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 1400; i++) { const v = 170 + Math.random() * 85 | 0; g.fillStyle = `rgba(${v},${v},${v},0.35)`; const s = 2 + Math.random() * 10; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, s, 0, 7); g.fill(); }
-  for (let i = 0; i < 900; i++) { const v = 235 + Math.random() * 20 | 0; g.strokeStyle = `rgba(${v},${v},${v},0.5)`; g.lineWidth = 1.2; const x = Math.random() * S, y = Math.random() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 3, y - 3 - Math.random() * 4); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
 
 // ---------------------------------------------------------------------------
 // One chunk
@@ -141,15 +132,14 @@ class Chunk {
     const count = N * N;
     this.h = new Float32Array(count); this.base = new Float32Array(count);
     this.heat = new Float32Array(count); this.scorch = new Float32Array(count); this.frost = new Float32Array(count);
-    this.col = new Float32Array(count * 3); this.biome = new Float32Array(count);
+    this.col = new Float32Array(count * 3); this.biome = new Float32Array(count * 2); // (ember, road)
     const grass = new THREE.Color(), tmp = new THREE.Color();
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, x = this.x0 + i * CELL, z = this.z0 + j * CELL, b = baseGround(x, z);
-      this.h[k] = this.base[k] = b.h; this.biome[k] = b.ember;
+      this.h[k] = this.base[k] = b.h; this.biome[k * 2] = b.ember; this.biome[k * 2 + 1] = b.road;
       // pastel meadow greens, dirt road, scorched rock in Ember Hollow
-      grass.setRGB(0.42 + 0.08 * b.n, 0.7 + 0.1 * b.n, 0.32 + 0.05 * b.n);
-      grass.lerp(tmp.setRGB(0.55, 0.62, 0.32), Math.max(0, fbm(x * 0.05 + 9, z * 0.05) * 0.8));
-      grass.lerp(tmp.setRGB(0.68, 0.53, 0.38), Math.min(1, b.road * 1.3));
+      grass.setRGB(0.3 + 0.06 * b.n, 0.64 + 0.08 * b.n, 0.28 + 0.04 * b.n);
+      grass.lerp(tmp.setRGB(0.2, 0.5, 0.38), Math.max(0, fbm(x * 0.05 + 9, z * 0.05) * 0.9)); // cooler hollows
       grass.lerp(tmp.setRGB(0.24, 0.17, 0.17), b.ember);
       this.col[k * 3] = grass.r; this.col[k * 3 + 1] = grass.g; this.col[k * 3 + 2] = grass.b;
     }
@@ -173,7 +163,7 @@ class Chunk {
     g.setAttribute('position', this.aPos); g.setAttribute('normal', this.aNor);
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    g.setAttribute('biome', new THREE.BufferAttribute(this.biome, 1));
+    g.setAttribute('biome', new THREE.BufferAttribute(this.biome, 2));
     g.setAttribute('heat', this.aHeat); g.setAttribute('scorch', this.aScorch); g.setAttribute('frost', this.aFrost);
     g.setIndex(this.world.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.x0 + CHUNK / 2, 0, this.z0 + CHUNK / 2), CHUNK * 0.75 + 30);
@@ -284,8 +274,8 @@ export class World {
     this.roads = [];             // { pts, width, progress } remembered stretches of road (progress in metres)
     this.maskVersion = 0;
 
-    const mat = this.material = new THREE.MeshStandardMaterial({ map: makeDetailTexture(), vertexColors: true, roughness: 0.95, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
-    mat.customProgramCacheKey = () => 'world-v1';
+    const mat = this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
+    mat.customProgramCacheKey = () => 'world-v2';
     this.uMist = { value: new THREE.Color(0.55, 0.52, 0.74) };
     mat.onBeforeCompile = shader => {
       shader.uniforms.uTime = this.uTime; shader.uniforms.uKnown = { value: this.maskTex }; shader.uniforms.uMist = this.uMist;
@@ -294,10 +284,10 @@ export class World {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           ${known}
-          attribute float heat; attribute float scorch; attribute float frost; attribute float biome;
-          varying float vHeat; varying float vScorch; varying float vFrost; varying float vBiome; varying float vMist; varying vec2 vWp;`)
+          attribute float heat; attribute float scorch; attribute float frost; attribute vec2 biome;
+          varying float vHeat; varying float vScorch; varying float vFrost; varying float vBiome; varying float vRoad; varying float vMist; varying vec2 vWp;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vHeat = heat; vScorch = scorch; vFrost = frost; vBiome = biome; vWp = position.xz;
+          vHeat = heat; vScorch = scorch; vFrost = frost; vBiome = biome.x; vRoad = biome.y; vWp = position.xz;
           float mist = 1.0 - smoothstep(0.08, 0.6, knownAt(position.xz));
           vMist = mist;
           transformed.y -= mist * mist * 16.0;       // forgotten land sinks into the mist`)
@@ -310,8 +300,47 @@ export class World {
             vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), f.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + 1.0), f.x), f.y);
           }
-          varying float vHeat; varying float vScorch; varying float vFrost; varying float vBiome; varying float vMist; varying vec2 vWp;`)
+          varying float vHeat; varying float vScorch; varying float vFrost; varying float vBiome; varying float vRoad; varying float vMist; varying vec2 vWp;
+          // a short stroke from a to b, as coverage (0..1) at p, w = half width
+          float stroke(vec2 p, vec2 a, vec2 b, float w) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return 1.0 - smoothstep(w * 0.6, w, length(pa - ba * h)); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            // Painted ground: soft two-tone meadow patches, drawn grass tufts and the odd flower,
+            // a dirt road with a ragged edge and pebbles. Details fade out when they'd shimmer.
+            vec3 base = diffuseColor.rgb;
+            float fw = fwidth(vWp.x) + fwidth(vWp.y), detail = 1.0 - smoothstep(0.14, 0.4, fw);
+            float patchN = tNoise(vWp * 0.06) * 0.7 + tNoise(vWp * 0.17 + 5.0) * 0.3;
+            float pt = smoothstep(0.46, 0.54, patchN);
+            vec3 g = mix(base * vec3(0.78, 0.88, 1.0), base * vec3(1.16, 1.12, 0.82), pt);
+            // tufts: a little three-blade "w" in some cells
+            vec2 c = floor(vWp * 0.95), f = fract(vWp * 0.95) - 0.5;
+            float hs = tHash(c), hs2 = tHash(c + 17.3);
+            f -= (vec2(hs, hs2) - 0.5) * 0.5;
+            float tuft = 0.0;
+            if (hs > 0.45) {
+              tuft = max(stroke(f, vec2(0.0, 0.12), vec2(-0.12, -0.14), 0.06), stroke(f, vec2(0.0, 0.12), vec2(0.0, -0.18), 0.06));
+              tuft = max(tuft, stroke(f, vec2(0.0, 0.12), vec2(0.12, -0.14), 0.06));
+            }
+            g = mix(g, g * vec3(0.62, 0.76, 0.66), tuft * detail * 0.8);
+            // tiny flowers
+            vec2 c2 = floor(vWp * 0.9), f2 = fract(vWp * 0.9) - 0.5 - (vec2(tHash(c2 + 3.1), tHash(c2 + 9.7)) - 0.5) * 0.6;
+            float fh = tHash(c2 + 41.0);
+            if (fh > 0.965) {
+              vec3 fc = fh > 0.988 ? vec3(1.0, 0.95, 0.75) : fh > 0.977 ? vec3(1.0, 0.62, 0.78) : vec3(0.75, 0.7, 1.0);
+              g = mix(g, fc, (1.0 - smoothstep(0.05, 0.08, length(f2))) * detail);
+            }
+            // road: warm dirt, ragged painterly edge, pebbles
+            float edgeN = tNoise(vWp * 0.8) * 0.25 + tNoise(vWp * 2.6) * 0.1;
+            float road = smoothstep(0.38, 0.46, vRoad + edgeN - 0.15);
+            vec3 dirt = vec3(0.56, 0.44, 0.3) * (0.9 + 0.15 * tNoise(vWp * 0.3));
+            vec2 c3 = floor(vWp * 1.5), f3 = fract(vWp * 1.5) - 0.5 - (vec2(tHash(c3 + 1.7), tHash(c3 + 2.9)) - 0.5) * 0.5;
+            float ph = tHash(c3 + 5.5), peb = ph > 0.6 ? 1.0 - smoothstep(0.07 + ph * 0.06, 0.1 + ph * 0.06, length(f3 * vec2(1.0, 1.4))) : 0.0;
+            dirt = mix(dirt, ph > 0.8 ? vec3(0.78, 0.72, 0.62) : vec3(0.42, 0.32, 0.22), peb * detail);
+            float rim = smoothstep(0.3, 0.38, vRoad + edgeN - 0.15) * (1.0 - road);
+            g = mix(g, g * 0.72, rim); // a darker lip where the grass meets the road
+            vec3 ground = mix(g, dirt, road);
+            diffuseColor.rgb = mix(ground, base, smoothstep(0.2, 0.6, vBiome)); // Ember Hollow keeps its own rock
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.04), clamp(vScorch, 0.0, 1.0) * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.8, 1.0), clamp(vFrost, 0.0, 1.0) * 0.6);`)
         .replace('#include <emissivemap_fragment>', `
