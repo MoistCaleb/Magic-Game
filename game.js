@@ -324,6 +324,8 @@ function flashSphere(pos, radius, color, dur = 0.3) {
 // =====================================================================
 //  SCREEN JUICE
 // =====================================================================
+// Camera focus: pulls the camera back to keep a big event (the ultimate) in frame with the player.
+const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0 };
 const juice = { shake: 0, hitstop: 0, hitstopCd: 0, timeScale: 1, slowmo: 0, fovKick: 0 };
 const flashEl = document.getElementById('flash');
 const vignetteEl = document.getElementById('vignette');
@@ -987,6 +989,7 @@ function castSingularity() {
   let magmaR = 0, absorbed = 0, spawnAcc = 0, chargePlayed = false, slamPlayed = false;
   const tG = ULT.launch, tH = tG + ULT.gather, tS = tH + ULT.heat, tEnd = tS + ULT.slam;
   player.castAnim = 0.6;
+  camFocus.p.copy(impactAt); camFocus.h = hover.y - impactAt.y; camFocus.hold = tEnd + 2.2;
   sfx('ultLaunch'); screenFlash('rgba(120,40,255,1)', 0.15);
   addFx(orb, tEnd, (fx) => {
     const t = fx.t, dt = fx.dt;
@@ -1491,13 +1494,23 @@ function update(dtReal) {
 
   // ---- camera
   const cl = Math.min(1, dtReal * 6);
-  camTarget.x += (player.pos.x - camTarget.x) * cl; camTarget.z += (player.pos.z - camTarget.z) * cl;
-  camTarget.y += (player.pos.y - camTarget.y) * cl * 0.6;
-  camera.position.set(camTarget.x, camTarget.y + camDist * 0.82, camTarget.z + camDist * 0.72);
+  camFocus.hold -= dtReal;
+  camFocus.w += ((camFocus.hold > 0 ? 1 : 0) - camFocus.w) * Math.min(1, dtReal * (camFocus.hold > 0 ? 3 : 1.2));
+  let fx = player.pos.x, fz = player.pos.z, fy = player.pos.y, extra = 0;
+  if (camFocus.w > 0.001) { // frame the player and the event together, backing off as they separate
+    const w = camFocus.w, dx = camFocus.p.x - fx, dz = camFocus.p.z - fz;
+    fx += dx * 0.5 * w; fz += dz * 0.5 * w; fy += (camFocus.p.y - fy) * 0.5 * w;
+    extra = w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
+  }
+  camTarget.x += (fx - camTarget.x) * cl; camTarget.z += (fz - camTarget.z) * cl;
+  camTarget.y += (fy - camTarget.y) * cl * 0.6;
+  const cd = camDist + extra, lift = camFocus.w * camFocus.h * 0.3;
+  scene.fog.density = 0.02 * camDist / cd; // thin the fog as the camera pulls back
+  camera.position.set(camTarget.x, camTarget.y + cd * 0.82, camTarget.z + cd * 0.72);
   juice.shake *= Math.exp(-dtReal * 7);
   const s = juice.shake * juice.shake * 0.9;
   camera.position.x += (Math.random() - .5) * s; camera.position.y += (Math.random() - .5) * s; camera.position.z += (Math.random() - .5) * s;
-  camera.lookAt(camTarget.x, camTarget.y + 0.5, camTarget.z - 1.5);
+  camera.lookAt(camTarget.x, camTarget.y + 0.5 + lift, camTarget.z - 1.5);
   juice.fovKick *= Math.exp(-dtReal * 5);
   const fov = 50 + juice.fovKick;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
