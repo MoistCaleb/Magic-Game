@@ -177,7 +177,7 @@ Islands of a broken academy drifting in the clouds, joined by bridges you raise,
 
 **Lost things**: a student's homework (it's Vesper's, top marks, signed by Morwenna); a classroom that isn't on any map; an empty desk with VH carved in it; a food bowl in the headmistress's office with a cat's name painted on it: **Sorrel**.
 
-**What happened here**: Vesper was the best student the academy ever had, and he knew it. Showing off, he tried an **unmaking**: a spell to take the name off a thing. He took the name off a pebble, and the pebble wasn't there any more, and neither was the place it had been. A hole. Something came up through it. Sorrel was in the room. It ate her first, and has worn her place ever since. Headmistress Morwenna Gale sealed the classroom, then tore the whole academy out of the ground and lifted it into the sky to keep the hole away from everyone. The students stayed in class.
+**What happened here**: Vesper was the best student the academy ever had, and stayed on as its youngest professor. Showing off to his first class (Ida was one of the eleven-year-olds in it), he tried an **unmaking**: a spell to take the name off a thing. He took the name off a pebble, and the pebble wasn't there any more, and neither was the place it had been. A hole. Something came up through it. Sorrel, his cat, was on the windowsill. It ate her first, and walked back out wearing her; Vesper was so relieved she was all right that he picked her up. So the cat sitting at the edge of the seal in the Act 2 memory was already Whiskers. Headmistress Morwenna Gale sealed the classroom, then tore the whole academy out of the ground and lifted it into the sky to keep the hole away from everyone. The students stayed in class (the ones there now are the Hollow's copies, including an eleven-year-old Ida).
 
 **Boss: Morwenna Gale, a paper wasp queen.**
 1. *The Headmistress*: strict, fond, delighted to see her best pupil. She sets him a test: the fight is a rune exam, symbols to draw under pressure, marked out loud.
@@ -246,7 +246,7 @@ Nothing tells you which is which. If you have found all of Sorrel's story, a thi
 - The world remembers Vesper Hollowmere: the hero who sealed the Hollow, and the student who opened it. Both at once, everywhere.
 - The last scene: a tall old man in a blue coat that fits him, in a crater, in front of a statue that has his face. Wick lights the lamps. Neither of them says anything.
 
-**Give her back (hidden, bittersweet at best).** Requires all of Sorrel's story: the stone cat, the collar from the empty grave, the food bowl, the kitten in a drawing at Rosamund's house, Wren's memory, and the rest. At the bottom, Mote draws Sorrel's name instead of either rune. A name for a name: he gives the Hollow his, and takes hers back.
+**Give her back (hidden, bittersweet at best).** Requires all of Sorrel's story: the stone cat at the statue's feet, the VH + S desk, the food bowl, the collar from the empty grave, the cat in the seal memory, and the unmaking memory. At the bottom, Mote draws Sorrel's name instead of either rune. A name for a name: he gives the Hollow his, and takes hers back.
 - Whiskers comes apart, because it was only ever wearing her place.
 - Sorrel is real again: an orange cat with one white paw, very confused.
 - Vesper stays down there as the seal itself, awake, for good. Nobody is erased; nobody has to forget; nobody comes home.
