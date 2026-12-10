@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GEO } from './world.js';
 import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic, makeStatue } from './characters.js';
 import { createDialogue, renderPortrait } from './dialogue.js';
+import { corruptVillager, corruptCottage, seeded } from './corruption.js';
 
 // Brambleford: the cottages, the statue in the square, the villagers, Whiskers,
 // and everything anybody says. Cute on the surface.
@@ -19,56 +20,69 @@ export function createVillage(ctx) {
     bakery: { wall: 0xffe2b8, roof: 0x9a5a3a, shutter: 0x4a90c0, roofH: 2.6 },
     empty: { wall: 0xbfb8c8, roof: 0x5a5468, lit: false, boarded: true },
   };
-  const houses = {};
-  for (const h of GEO.houses) {
-    const c = makeCottage(K, { ...h, ...STYLE[h.id], y: groundAt(h.x, h.z) });
-    scene.add(c.group); colliders.push(c.collider); houses[h.id] = { ...h, ...c };
-    if (STYLE[h.id].lit !== false) chimneys.push(c.chimneyTop);
-  }
   // spot just outside a cottage's door
   const doorSpot = (h, out = 1.2) => { const f = facing(h); return new THREE.Vector3(h.x + f.x * (h.d / 2 + out) - Math.cos(h.rot) * h.w * 0.18, 0, h.z + f.z * (h.d / 2 + out) + Math.sin(h.rot) * h.w * 0.18); };
-
-  // ---- the square: cobbles, lanterns and the statue
   const sq = GEO.square, sqY = groundAt(sq.x, sq.z);
-  const cobble = new THREE.Mesh(new THREE.CircleGeometry(sq.r, 40), K.toon(0xb9aa96, 0.1));
-  cobble.rotation.x = -Math.PI / 2; cobble.position.set(sq.x, sqY + 0.04, sq.z); scene.add(cobble);
-  const ringStone = new THREE.Mesh(new THREE.RingGeometry(sq.r - 0.35, sq.r, 40), K.toon(0x8a7c6c, 0.1));
-  ringStone.rotation.x = -Math.PI / 2; ringStone.position.set(sq.x, sqY + 0.06, sq.z); scene.add(ringStone);
-  const statics = [cobble, ringStone, ...Object.values(houses).map(h => h.group)];
-  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.6) });
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + Math.PI / 4, x = sq.x + Math.cos(a) * (sq.r + 0.8), z = sq.z + Math.sin(a) * (sq.r + 0.8), y = groundAt(x, z);
-    const post = K.box(0.14, 2.2, 0.14, K.toon(0x3a2c44, 0.1), x, y + 1.1, z, 0.04); scene.add(post); statics.push(post);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), lampMat); lamp.position.set(x, y + 2.3, z); scene.add(lamp); statics.push(lamp);
-    const cap = K.box(0.5, 0.1, 0.5, K.toon(0x3a2c44, 0.1), x, y + 2.56, z, 0.03); scene.add(cap); statics.push(cap);
-    colliders.push({ x, z, rot: 0, hw: 0.2, hd: 0.2 });
-  }
-  // The statue: a tall hooded wizard nobody can name, face worn smooth.
-  const statue = makeStatue(K);
-  statue.position.set(sq.x, sqY, sq.z); statue.rotation.y = 0.25; scene.add(statue);
-  colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
-  const statuePos = statue.position.clone();
-  statics.push(statue);
-
-  // the big old stump out west, where Bun's marble rolled
+  const statuePos = new THREE.Vector3(sq.x, sqY, sq.z);
   const STUMP = { x: -38, z: 22 };
-  {
-    const y = groundAt(STUMP.x, STUMP.z), wood = K.toon(0x7a4f32, 0.12), ring = K.toon(0xd9b48a, 0.15);
-    const st = K.mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.2, 14), wood, STUMP.x, y + 0.4, STUMP.z); scene.add(st); statics.push(st);
-    const top = new THREE.Mesh(new THREE.CircleGeometry(1.08, 14), ring); top.rotation.x = -Math.PI / 2; top.position.set(STUMP.x, y + 1.01, STUMP.z); scene.add(top); statics.push(top);
-    for (let i = 0; i < 5; i++) { const a = i * 1.26, r = K.limb(new THREE.Vector3(STUMP.x + Math.cos(a) * 1.1, y + 0.3, STUMP.z + Math.sin(a) * 1.1), new THREE.Vector3(STUMP.x + Math.cos(a) * 1.9, y - 0.1, STUMP.z + Math.sin(a) * 1.9), 0.18, wood); scene.add(r); statics.push(r); }
-    colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2 });
+  const houses = {};
+  let townMeshes = [], smokeAt = [], moteStar = null;
+
+  // Everything static in the village, built for a corruption tier and merged into a few meshes.
+  // Rebuilt whenever the tier changes.
+  function buildTown(tier) {
+    for (const m of townMeshes) { m.removeFromParent(); if (m.geometry && !m.userData.dynamic) m.geometry.dispose(); }
+    colliders.length = 0; chimneys.length = 0;
+    const statics = [];
+    for (const h of GEO.houses) {
+      const rnd = seeded(h.x * 977 + h.z * 131 + tier * 7919);
+      const c = makeCottage(K, corruptCottage({ ...h, ...STYLE[h.id], y: groundAt(h.x, h.z), rnd }, tier, rnd));
+      scene.add(c.group); colliders.push(c.collider); houses[h.id] = { ...h, ...c };
+      if (STYLE[h.id].lit !== false) chimneys.push(c.chimneyTop);
+      statics.push(c.group);
+    }
+    // the square: cobbles, lanterns and the statue
+    const cobble = new THREE.Mesh(new THREE.CircleGeometry(sq.r, 40), K.toon(0xb9aa96, 0.1));
+    cobble.rotation.x = -Math.PI / 2; cobble.position.set(sq.x, sqY + 0.04, sq.z); scene.add(cobble);
+    const ringStone = new THREE.Mesh(new THREE.RingGeometry(sq.r - 0.35, sq.r, 40), K.toon(0x8a7c6c, 0.1));
+    ringStone.rotation.x = -Math.PI / 2; ringStone.position.set(sq.x, sqY + 0.06, sq.z); scene.add(ringStone);
+    statics.push(cobble, ringStone);
+    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.6) });
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4, x = sq.x + Math.cos(a) * (sq.r + 0.8), z = sq.z + Math.sin(a) * (sq.r + 0.8), y = groundAt(x, z);
+      const lean = tier >= 2 ? (i % 2 ? 0.35 : -0.25) * (tier - 1) : 0;
+      const lampG = new THREE.Group(); lampG.position.set(x, y, z); lampG.rotation.z = lean; scene.add(lampG);
+      lampG.add(K.box(0.14, 2.2 + tier * 0.4, 0.14, K.toon(0x3a2c44, 0.1), 0, 1.1 + tier * 0.2, 0, 0.04));
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), lampMat); lamp.position.y = 2.3 + tier * 0.4; lampG.add(lamp);
+      lampG.add(K.box(0.5, 0.1, 0.5, K.toon(0x3a2c44, 0.1), 0, 2.56 + tier * 0.4, 0, 0.03));
+      statics.push(lampG);
+      colliders.push({ x, z, rot: 0, hw: 0.2, hd: 0.2 });
+    }
+    // The statue: a tall hooded wizard nobody can name, face worn smooth.
+    const statue = makeStatue(K);
+    statue.position.copy(statuePos); statue.rotation.y = 0.25; scene.add(statue);
+    colliders.push({ x: sq.x, z: sq.z, rot: 0.25, hw: 1.5, hd: 1.5 });
+    statics.push(statue);
+    // the big old stump out west, where Bun's marble rolled
+    {
+      const y = groundAt(STUMP.x, STUMP.z), wood = K.toon(0x7a4f32, 0.12), ring = K.toon(0xd9b48a, 0.15);
+      const st = K.mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.2, 14), wood, STUMP.x, y + 0.4, STUMP.z); scene.add(st); statics.push(st);
+      const top = new THREE.Mesh(new THREE.CircleGeometry(1.08, 14), ring); top.rotation.x = -Math.PI / 2; top.position.set(STUMP.x, y + 1.01, STUMP.z); scene.add(top); statics.push(top);
+      for (let i = 0; i < 5; i++) { const a = i * 1.26, r = K.limb(new THREE.Vector3(STUMP.x + Math.cos(a) * 1.1, y + 0.3, STUMP.z + Math.sin(a) * 1.1), new THREE.Vector3(STUMP.x + Math.cos(a) * 1.9, y - 0.1, STUMP.z + Math.sin(a) * 1.9), 0.18, wood); scene.add(r); statics.push(r); }
+      colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2 });
+    }
+    moteStar = houses.mote.group.userData.star;
+    for (const c of chimneys) c.updateMatrixWorld(true);
+    smokeAt = chimneys.map(c => c.getWorldPosition(new THREE.Vector3()));
+    townMeshes = bakeStatic(scene, statics);
   }
+  let tier = flags.corruption || 0;
+  buildTown(tier);
+
   const marble = { pos: new THREE.Vector3(STUMP.x + 2.6, 0, STUMP.z + 1.4) };
   marble.pos.y = groundAt(marble.pos.x, marble.pos.z);
   marble.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 1.6, 3.2) }));
   marble.mesh.position.copy(marble.pos); marble.mesh.position.y += 0.18; scene.add(marble.mesh);
-
-  const moteStar = houses.mote.group.userData.star;
-  // chimney markers are empty objects: record their world positions before baking
-  for (const c of chimneys) c.updateMatrixWorld(true);
-  const smokeAt = chimneys.map(c => c.getWorldPosition(new THREE.Vector3()));
-  bakeStatic(scene, statics);
 
   // ---- Whiskers
   const cat = makeMantis(K);
@@ -76,14 +90,30 @@ export function createVillage(ctx) {
   scene.add(cat.group);
 
   // ---- villagers
+  const NPC_LOOK = {
+    maple: { outfit: 0x8a6bc0, hair: 0xe4e0ee, trim: 0xd36f7a, eyes: 'arc', style: 'bun', prop: 'cane', scale: 1.05 },
+    bun: { outfit: 0xffd84a, hair: 0xa0603a, style: 'ears', scale: 0.82 },
+    hettie: { outfit: 0x6aa86a, hair: 0x7a3a2a, trim: 0xe05a5a, style: 'kerchief', prop: 'pin', scale: 1.2 },
+  };
+  const buildNpc = (id) => { const v = makeVillager(K, NPC_LOOK[id]); corruptVillager(v, id, tier); return v; };
   const npcs = {
-    maple: { v: makeVillager(K, { outfit: 0x8a6bc0, hair: 0xe4e0ee, trim: 0xd36f7a, eyes: 'arc', style: 'bun', prop: 'cane', scale: 1.05 }), home: { x: -10.8, z: 6.8 }, r: 2.8 },
-    bun: { v: makeVillager(K, { outfit: 0xffd84a, hair: 0xa0603a, style: 'ears', scale: 0.82 }), home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
-    hettie: { v: makeVillager(K, { outfit: 0x6aa86a, hair: 0x7a3a2a, trim: 0xe05a5a, style: 'kerchief', prop: 'pin', scale: 1.2 }), home: { x: -8.6, z: 14.2 }, r: 2.8 },
+    maple: { home: { x: -10.8, z: 6.8 }, r: 2.8 },
+    bun: { home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
+    hettie: { home: { x: -8.6, z: 14.2 }, r: 2.8 },
   };
   for (const id in npcs) {
-    const n = npcs[id]; n.id = id; n.pos = new THREE.Vector3(n.home.x, 0, n.home.z); n.yaw = 0;
+    const n = npcs[id]; n.id = id; n.v = buildNpc(id); n.pos = new THREE.Vector3(n.home.x, 0, n.home.z); n.yaw = 0;
     n.v.group.position.copy(n.pos); scene.add(n.v.group);
+  }
+  // The world's corruption tier changed: rebuild the town and the villagers at the new tier.
+  function setTier(t) {
+    if (t === tier) return; tier = t;
+    buildTown(tier);
+    for (const id in npcs) {
+      const n = npcs[id], old = n.v.group; scene.remove(old);
+      n.v = buildNpc(id); n.v.group.position.copy(old.position); n.v.group.rotation.copy(old.rotation); scene.add(n.v.group);
+    }
+    if (portraits.mote) makePortraits(); // their portraits change too
   }
 
   // ---- portraits (rendered once from the models)
@@ -338,7 +368,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble,
+    update, colliders, cat, npcs, talk, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     collide: (pos, r) => collideBoxes(colliders, pos, r),
     get near() { return near; },
   };

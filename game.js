@@ -8,6 +8,7 @@ import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
 import { createQuests } from './quests.js';
+import { addBugParts, animBug } from './corruption.js';
 
 // =====================================================================
 //  CONFIG
@@ -561,7 +562,10 @@ const TYPES = {
 };
 const iceMat = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2aa8ff, emissiveIntensity: 0.8, transparent: true, opacity: 0.55, roughness: 0.1, flatShading: true });
 
-function makeEnemy(type, x, z) {
+// Elites: rarer, tougher, one modifier, one corruption tier further along than everything else.
+const ELITE_NAMES = { grunt: ['Gnawing Thing', 'The Hungry One', 'The Clicker'], brute: ['Old Carapace', 'The Heavy Brood', 'Shellback'], caster: ['Many-Eyes', 'The Whisperer', 'Lantern Moth'] };
+const ELITE_MODS = { swift: 'Swift', armored: 'Armored', brood: 'Brood' };
+function makeEnemy(type, x, z, opts = {}) {
   const T = TYPES[type];
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.55, flatShading: true, emissive: 0x000000 });
@@ -578,6 +582,10 @@ function makeEnemy(type, x, z) {
     core.position.z = 0.65; g.add(core); g.userData.core = core;
   }
   const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
+  // bug traits for the world's corruption tier (elites are a step further gone)
+  const elite = !!opts.elite, tier = Math.min(3, (flags.corruption || 0) + (elite ? 1 : 0));
+  const bug = addBugParts(g, r, tier, T.y);
+  if (elite) { const halo = new THREE.Mesh(ringGeo, addMat(new THREE.Color(2.4, 1.6, 0.3), 0.7)); halo.rotation.x = -Math.PI / 2; halo.position.y = -T.y + 0.08; halo.scale.setScalar(r * 2.2); g.add(halo); g.userData.halo = halo; }
   g.position.set(x, groundAt(x, z) + T.y, z);
   scene.add(g);
   const wave = state.threat;
@@ -586,16 +594,25 @@ function makeEnemy(type, x, z) {
     hp: T.hp * (1 + 0.1 * (wave - 1)), maxHp: T.hp * (1 + 0.1 * (wave - 1)), radius: r,
     speed: T.speed * (1 + 0.025 * (wave - 1)), flash: 0, frozen: 0, slow: 0, dead: false, spawnT: 0,
     shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, aggro: false, home: { x, z }, wander: null, wanderT: 0, baseEmi: new THREE.Color(T.color).multiplyScalar(0.25),
+    bug, size: 1, elite,
   };
+  if (elite) {
+    const names = ELITE_NAMES[type], mods = Object.keys(ELITE_MODS);
+    e.mod = mods[(Math.random() * mods.length) | 0];
+    e.name = names[(Math.random() * names.length) | 0];
+    e.size = 1.4; e.radius *= 1.4; e.hp = e.maxHp = e.maxHp * 3.5;
+    if (e.mod === 'swift') e.speed *= 1.45;
+    e.baseEmi.setRGB(0.45, 0.3, 0.04);
+  }
   enemies.push(e);
   return e;
 }
 
-function spawnPortal(type, x, z) {
+function spawnPortal(type, x, z, elite = false) {
   const m = POOL.ring.get();
   m.material.color.setRGB(3, 0.4, 5); m.material.opacity = 0.9; m.scale.setScalar(0.01); m.position.set(x, groundAt(x, z) + 0.06, z);
   const s = TYPES[type].radius * 1.8;
-  portals.push({ type, x, z, t: 0, dur: 0.9, mesh: m, s });
+  portals.push({ type, x, z, t: 0, dur: elite ? 1.6 : 0.9, mesh: m, s: elite ? s * 1.6 : s, elite });
 }
 function despawn(e) { if (e.dead) return; e.dead = true; scene.remove(e.mesh); }
 
@@ -611,6 +628,7 @@ function chargeUlt(amt) {
 const SCHOOL_OF = new Map([[PAL.arcane, 'arcane'], [PAL.fire, 'fire'], [PAL.ice, 'frost'], [PAL.bolt, 'storm']]);
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
+  if (e.mod === 'armored') amt *= 0.6;
   const school = opts.noUlt ? null : SCHOOL_OF.get(opts.pal);
   amt *= quests.skillMult(school); quests.addSkillXp(school, amt);
   if (e.frozen > 0) amt *= 1.25; // shatter bonus
@@ -629,6 +647,11 @@ function damage(e, amt, opts = {}) {
 
 function killEnemy(e, pal) {
   e.dead = true;
+  if (e.elite) {
+    quests.notify('ELITE SLAIN', e.name, '#ffd36b');
+    player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4);
+    if (e.mod === 'brood') for (let k = 0; k < 3; k++) { const a = k * 2.1; const c = makeEnemy('grunt', e.pos.x + Math.cos(a) * 1.5, e.pos.z + Math.sin(a) * 1.5); c.aggro = true; c.spawnT = 0.3; }
+  }
   const p = e.pos.clone();
   P.burst(p, e.type === 'brute' ? 140 : 70, e.type === 'brute' ? 16 : 12, e.T.pal, 0.5, 0.9, { up: 1.2, grav: 12, drag: 1.5 });
   if (pal) P.burst(p, 40, 10, pal, 0.45, 0.6, { up: 1 });
@@ -1363,6 +1386,7 @@ function spawnerUpdate(dt) {
     if (Math.hypot(x - GEO.home.x, z - GEO.home.z) < 24) continue; // the village is safe(ish)
     const roll = Math.random(), reg = regionAt(x, z);
     const type = reg === 'ember' ? (roll < 0.45 ? 'grunt' : roll < 0.75 ? 'caster' : 'brute') : (roll < 0.72 ? 'grunt' : roll < 0.93 ? 'caster' : 'brute');
+    if (Math.random() < 0.08) { spawnPortal(type, x, z, true); return; } // an elite, alone
     const pack = type === 'grunt' ? 1 + (Math.random() * 3 | 0) : 1;
     for (let k = 0; k < pack && alive + k < R.cap + 1; k++) spawnPortal(type, x + (Math.random() - .5) * 4, z + (Math.random() - .5) * 4);
     return;
@@ -1413,7 +1437,7 @@ function updateReveal(dt) {
 function stopInput() { joy.id = null; joy.dx = joy.dy = 0; draw.id = null; draw.pts = []; player.vel.set(0, 0, 0); for (const k in keys) keys[k] = false; }
 const LEVEL_HP = 8, LEVEL_MP = 6;
 const quests = createQuests({
-  flags, state, player, stopInput, sfx,
+  flags, state, player, stopInput, sfx, setCorruption: (n, preview) => setCorruption(n, preview),
   markers: {
     shard: () => shard.pos, emberGate: () => ({ x: GEO.road.at(-1)[0], z: GEO.road.at(-1)[1] }), ember: () => GEO.ember,
     marble: () => village.marble.pos, bun: () => village.npcs.bun.pos,
@@ -1431,10 +1455,21 @@ const village = createVillage({
   },
   saveGame: () => saveGame(),
 });
+// The world's corruption tier. Story beats raise it; the village and new creatures follow.
+const FOG0 = new THREE.Color(0x3a3062), BG0 = new THREE.Color(0x2b2452), FOG_BUG = new THREE.Color(0x263a2e), BG_BUG = new THREE.Color(0x1c2a22);
+function applyCorruptionLook() {
+  const k = (flags.corruption || 0) / 3 * 0.55; // the air turns greener and darker
+  scene.fog.color.copy(FOG0).lerp(FOG_BUG, k); scene.background.copy(BG0).lerp(BG_BUG, k);
+}
+function setCorruption(n, preview = false) {
+  flags.corruption = Math.max(0, Math.min(3, n));
+  village.setTier(flags.corruption); applyCorruptionLook();
+  if (preview) for (const e of enemies) despawn(e); // so the next ones arrive at the new tier
+}
 function storyBeat() { // scripted scenes that play when their moment comes
   if (state.mode !== 'play' || village.dialogue.active || player.dead) return;
   if (!flags.intro) village.talk('intro', () => { flags.intro = true; quests.setStage('glimmer', 10); });
-  else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; });
+  else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; if (!flags.corruption) setCorruption(1); });
 }
 
 function respawn() {
@@ -1493,6 +1528,8 @@ function loadGame() {
   if (!d || d.v !== 1) return false;
   Object.assign(flags, d.flags || {});
   if (flags.intro && !flags.quests?.glimmer) { (flags.quests ||= {}).glimmer = flags.emberRoad ? 20 : 10; flags.tracked ||= 'glimmer'; } // older saves
+  if (flags.afterShard && flags.corruption === undefined) flags.corruption = 1; // older saves
+  village.setTier(flags.corruption || 0); applyCorruptionLook();
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
   world.restore(d.terrain); props.restore(d.props);
@@ -1680,7 +1717,7 @@ function update(dtReal) {
     if (k >= 1) {
       POOL.ring.put(p.mesh); portals.splice(i, 1);
       if (state.mode === 'play') {
-        const e = makeEnemy(p.type, p.x, p.z);
+        const e = makeEnemy(p.type, p.x, p.z, { elite: p.elite });
         P.burst(e.pos, 40, 8, PAL.void, 0.4, 0.5, { up: 1.5 });
         shockwave(e.pos, 3, new THREE.Color(3, 0.5, 5), 0.3);
       }
@@ -1735,6 +1772,7 @@ function update(dtReal) {
       if (e.aggro) e.mesh.rotation.y = Math.atan2(to.x, to.z); else if (want.lengthSq() > 0.01) e.mesh.rotation.y = Math.atan2(want.x, want.z);
       e.pos.y += e.type === 'caster' ? Math.sin(e.phase * 2) * 0.3 : Math.abs(Math.sin(e.phase * 8)) * 0.15;
       e.body.rotation.x = e.type === 'caster' ? e.phase * 2 : Math.sin(e.phase * 8) * 0.15;
+      animBug(e.bug, e.body, e.phase, Math.min(1, want.length()));
     }
     // Molten ground burns anything standing in it
     const heatHere = terrain.heatAt(e.pos.x, e.pos.z);
@@ -1745,7 +1783,8 @@ function update(dtReal) {
       P.burst(tmpV.set(e.pos.x, gy + 0.3, e.pos.z), 8, 4, PAL.fire, 0.35, 0.5, { up: 2, lift: 2 });
       if (e.dead) continue;
     }
-    e.mesh.scale.setScalar(e.spawnT * (e.flash > 0 ? 1.15 : 1));
+    e.mesh.scale.setScalar(e.spawnT * e.size * (e.flash > 0 ? 1.15 : 1));
+    if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * 2;
     if (e.flash > 0) e.mat.emissive.setRGB(3, 3, 3); else if (frozen) e.mat.emissive.setRGB(0.1, 0.4, 0.8); else e.mat.emissive.copy(e.baseEmi);
     // contact damage
     if (!frozen && dist < e.radius + 0.55 && e.hitCd <= 0 && state.mode === 'play') {
@@ -1828,7 +1867,7 @@ function update(dtReal) {
   }
   camTarget.x += (fx - camTarget.x) * cl; camTarget.z += (fz - camTarget.z) * cl;
   camTarget.y += (fy - camTarget.y) * cl * 0.6;
-  const cd = camDist + extra, lift = camFocus.w * camFocus.h * 0.3;
+  const cd = camDist + extra + (window.__game?.camZoom || 0), lift = camFocus.w * camFocus.h * 0.3;
   scene.fog.density = 0.02 * camDist / cd; // thin the fog as the camera pulls back
   camera.position.set(camTarget.x, camTarget.y + cd * 0.82, camTarget.z + cd * 0.72);
   juice.shake *= Math.exp(-dtReal * 7);
@@ -1893,7 +1932,7 @@ function glowStroke(pts, glow, core, wide, alpha = 1) {
   octx.globalAlpha = alpha; octx.strokeStyle = core; octx.lineWidth = 4; octx.stroke();
 }
 function drawOverlay(dtReal) {
-  const idle = draw.id === null && !fading.length && joy.id === null && !numbers.length;
+  const idle = draw.id === null && !fading.length && joy.id === null && !numbers.length && !enemies.some(e => e.elite && !e.dead);
   if (idle && overlayClean) return;
   const w = innerWidth, h = innerHeight;
   octx.clearRect(0, 0, w, h);
@@ -1925,6 +1964,19 @@ function drawOverlay(dtReal) {
     octx.beginPath(); octx.arc(joy.ox, joy.oy, joy.R, 0, 7); octx.stroke();
     octx.fillStyle = 'rgba(200,180,255,.35)';
     octx.beginPath(); octx.arc(joy.ox + joy.dx * joy.R, joy.oy + joy.dy * joy.R, 26, 0, 7); octx.fill();
+  }
+  // elite names and health
+  octx.textAlign = 'center';
+  for (const e of enemies) {
+    if (!e.elite || e.dead) continue;
+    numV.copy(e.pos); numV.y += e.radius * 1.9 + 0.6; numV.project(camera);
+    if (numV.z > 1) continue;
+    const x = (numV.x + 1) / 2 * w, y = (1 - numV.y) / 2 * h;
+    octx.font = '800 13px system-ui, sans-serif'; octx.lineWidth = 3; octx.strokeStyle = 'rgba(0,0,0,.7)';
+    const label = `${e.name} · ${ELITE_MODS[e.mod]}`;
+    octx.strokeText(label, x, y - 8); octx.fillStyle = '#ffd36b'; octx.fillText(label, x, y - 8);
+    octx.fillStyle = 'rgba(0,0,0,.55)'; octx.fillRect(x - 36, y - 2, 72, 6);
+    octx.fillStyle = '#ffb02a'; octx.fillRect(x - 35, y - 1, 70 * Math.max(0, e.hp / e.maxHp), 4);
   }
   // damage numbers
   octx.textAlign = 'center'; octx.lineWidth = 4; octx.strokeStyle = 'rgba(0,0,0,.7)';
@@ -1995,4 +2047,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z) => makeEnemy(t, x, z) };
+window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };

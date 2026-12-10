@@ -203,23 +203,31 @@ const WINDOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.45, 0
 const DARKWIN = new THREE.MeshBasicMaterial({ color: 0x2a2236 });
 const prismGeo = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
 export function makeCottage(K, o) {
-  const g = new THREE.Group();
-  const { w, d } = o, wh = o.wallH ?? 2.6, rh = o.roofH ?? 2.2;
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+  const { w, d } = o, wh = o.wallH ?? 2.6, rh = o.roofH ?? 2.2, W = o.warp || {};
+  const rnd = o.rnd || Math.random;
   const wall = K.toon(o.wall, 0.15), roof = K.toon(o.roof, 0.15), beam = K.toon(0x5a3b2c, 0.1), stone = K.toon(0x8d86a0, 0.12);
   g.add(K.box(w + 0.5, 1.4, d + 0.5, stone, 0, -0.45, 0));
   g.add(K.box(w, wh, d, wall, 0, wh / 2, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(K.box(0.22, wh, 0.22, beam, sx * w / 2, wh / 2, sz * d / 2, 0));
   g.add(K.box(w + 0.1, 0.18, d + 0.1, beam, 0, wh, 0, 0));
-  const r = K.inkBox(new THREE.Mesh(prismGeo, roof), 0.08); r.scale.set(w + 0.9, rh / 1.5, (d + 1) / 1.732); r.position.y = wh + 0.5 * rh / 1.5; g.add(r);
-  g.add(K.box(w + 1.1, 0.2, 0.26, beam, 0, wh + rh * 1.0 + 0.02, 0, 0.04)); // ridge cap
+  // the roof, chimney and vane live in their own group so corruption can knock them askew
+  const roofG = new THREE.Group(); g.add(roofG);
+  const rw = W.tier >= 2 ? d : w, rd = W.tier >= 2 ? w : d; // turned the wrong way, it no longer fits
+  const r = K.inkBox(new THREE.Mesh(prismGeo, roof), 0.08); r.scale.set(rw + 0.9, rh / 1.5, (rd + 1) / 1.732); r.position.y = wh + 0.5 * rh / 1.5; roofG.add(r);
+  roofG.add(K.box(rw + 1.1, 0.2, 0.26, beam, 0, wh + rh * 1.0 + 0.02, 0, 0.04)); // ridge cap
   // chimney
   const cx = w * 0.28, ch = rh * 0.9;
-  g.add(K.box(0.6, ch, 0.6, stone, cx, wh + rh * 0.55, -d * 0.18));
-  const chimneyTop = new THREE.Object3D(); chimneyTop.position.set(cx, wh + rh * 0.55 + ch / 2 + 0.2, -d * 0.18); g.add(chimneyTop);
+  const chim = K.box(0.6, ch, 0.6, stone, cx, wh + rh * 0.55, -d * 0.18); chim.rotation.z = W.chimneyLean || 0; roofG.add(chim);
+  const chimneyTop = new THREE.Object3D(); chimneyTop.position.set(cx - Math.sin(W.chimneyLean || 0) * ch / 2, wh + rh * 0.55 + ch / 2 + 0.2, -d * 0.18); roofG.add(chimneyTop);
   // door + windows
   const lit = o.lit !== false, win = lit ? WINDOW : DARKWIN;
-  g.add(K.box(0.95, 1.7, 0.14, K.toon(o.door ?? 0x7a4a2e, 0.15), -w * 0.18, 0.85, d / 2 + 0.03, 0.05));
-  g.add(K.mesh(new THREE.SphereGeometry(0.06, 6, 4), K.toon(0xffc94d, 0.4), -w * 0.18 + 0.3, 0.85, d / 2 + 0.13, false));
+  const doorM = K.toon(o.door ?? 0x7a4a2e, 0.15);
+  for (let i = 0; i < (W.doors || 1); i++) {
+    const dy = i === 0 ? (W.doorY || 0.85) : 0.85, dx = i === 0 ? -w * 0.18 : w * 0.25; // the second door goes nowhere
+    g.add(K.box(0.95, 1.7, 0.14, doorM, dx, dy, d / 2 + 0.03, 0.05));
+    g.add(K.mesh(new THREE.SphereGeometry(0.06, 6, 4), K.toon(0xffc94d, 0.4), dx + 0.3, dy, d / 2 + 0.13, false));
+  }
   const addWin = (x, y, z, ry) => {
     const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.y = ry; g.add(f);
     f.add(K.box(0.8, 0.8, 0.1, beam, 0, 0, 0, 0));
@@ -228,18 +236,33 @@ export function makeCottage(K, o) {
     if (o.shutter) for (const s of [-1, 1]) f.add(K.box(0.3, 0.82, 0.06, K.toon(o.shutter, 0.2), s * 0.58, 0, 0.04, 0.04));
     if (o.boarded) for (const a of [-0.5, 0.6]) { const b = K.box(0.95, 0.12, 0.06, beam, 0, 0, 0.1, 0); b.rotation.z = a; f.add(b); }
   };
-  addWin(w * 0.22, 1.5, d / 2 + 0.03, 0);
+  addWin(w * 0.22, 1.5 + (W.winLift || 0), d / 2 + 0.03, 0);
+  for (let i = 0; i < (W.extraWin || 0); i++) { // windows where windows shouldn't be
+    const side = rnd() * 4 | 0, t = rnd() - 0.5, y = 0.6 + rnd() * (wh - 0.9);
+    if (side === 0) addWin(t * w * 0.8, y, d / 2 + 0.03, (rnd() - 0.5) * 0.4);
+    else if (side === 1) addWin(t * w * 0.8, y, -d / 2 - 0.03, Math.PI);
+    else addWin((side === 2 ? 1 : -1) * (w / 2 + 0.03), y, t * d * 0.8, (side === 2 ? 1 : -1) * Math.PI / 2 + (rnd() - 0.5) * 0.5);
+  }
   addWin(-w * 0.15, 1.5, -d / 2 - 0.03, Math.PI);
   addWin(w * 0.2, 1.5, -d / 2 - 0.03, Math.PI);
   for (const s of [-1, 1]) addWin(s * (w / 2 + 0.03), 1.5, 0, s * Math.PI / 2);
   if (o.boarded) for (const a of [-0.45, 0.45]) { const b = K.box(1.2, 0.14, 0.06, beam, -w * 0.18, 0.95, d / 2 + 0.14, 0); b.rotation.z = a; g.add(b); }
   if (o.vane) { // Mote's house: a star on a pole
-    const pole = K.box(0.06, 1.2, 0.06, beam, -w * 0.3, wh + rh + 0.4, 0, 0); g.add(pole);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), K.toon(0xffc94d, 0.5)); star.scale.z = 0.35; star.userData.dynamic = true; star.position.set(-w * 0.3, wh + rh + 1.05, 0); g.add(star);
-    g.userData.star = star;
+    const pole = K.box(0.06, 1.2, 0.06, beam, -w * 0.3, wh + rh + 0.4, 0, 0); roofG.add(pole);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), K.toon(0xffc94d, 0.5)); star.scale.z = 0.35; star.userData.dynamic = true; star.position.set(-w * 0.3, wh + rh + 1.05, 0); roofG.add(star);
+    root.userData.star = star;
   }
-  g.position.set(o.x, o.y, o.z); g.rotation.y = o.rot;
-  return { group: g, chimneyTop, collider: { x: o.x, z: o.z, rot: o.rot, hw: w / 2 + 0.35, hd: d / 2 + 0.35 } };
+  // corruption: shove the roof about, lean the whole house
+  if (W.tier) {
+    roofG.position.x = W.roofShift || 0;
+    roofG.position.y = (W.roofFloat || 0) - (W.roofSink || 0);
+    roofG.rotation.y = W.roofYaw || 0;
+    if (W.roofFlip) { roofG.rotation.z = Math.PI * 0.85; roofG.position.y += (wh + rh) * 2 + 0.5; }
+    g.rotation.z = W.lean || 0;
+  }
+  root.position.set(o.x, o.y, o.z); root.rotation.y = o.rot;
+  const g0 = root;
+  return { group: g0, chimneyTop, collider: { x: o.x, z: o.z, rot: o.rot, hw: w / 2 + 0.35, hd: d / 2 + 0.35 } };
 }
 
 // Push a circle (pos, radius) out of rotated boxes. Returns true if it hit one.
@@ -283,10 +306,11 @@ export function bakeStatic(scene, roots) {
       byMat.get(o.material).push(g);
     });
   }
+  const out = [];
   for (const root of roots) { // keep only what is dynamic
     const keep = [];
     root.traverse(o => { if (o.userData.dynamic) keep.push(o); });
-    for (const k of keep) { k.updateMatrixWorld(true); const m = k.matrixWorld.clone(); scene.add(k); m.decompose(k.position, k.quaternion, k.scale); }
+    for (const k of keep) { k.updateMatrixWorld(true); const m = k.matrixWorld.clone(); scene.add(k); m.decompose(k.position, k.quaternion, k.scale); out.push(k); }
     root.removeFromParent();
   }
   for (const [mat, geos] of byMat) {
@@ -296,9 +320,9 @@ export function bakeStatic(scene, roots) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.computeBoundingSphere();
-    scene.add(new THREE.Mesh(geo, mat));
+    const m = new THREE.Mesh(geo, mat); scene.add(m); out.push(m);
   }
-  return byMat.size;
+  return out; // everything added to the scene, so it can be torn down and rebuilt
 }
 
 // The statue in the square: a tall, hooded, bearded wizard with the face worn away,

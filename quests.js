@@ -64,6 +64,8 @@ export function createQuests(ctx) {
   jbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openJournal(); });
   addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat) { jour.classList.contains('hidden') ? openJournal() : closeJournal(); } });
   jour.addEventListener('pointerdown', e => {
+    const c = e.target.closest('[data-c]');
+    if (c) { ctx.setCorruption(+c.dataset.c, true); renderJournal(); return; }
     const q = e.target.closest('[data-q]');
     if (q) { flags.tracked = q.dataset.q; renderJournal(); return; }
     if (e.target.closest('.jclose') || e.target === jour) closeJournal();
@@ -87,7 +89,8 @@ export function createQuests(ctx) {
     const pockets = items().map(id => `<div class="jitem"><b>${ITEMS[id].name}</b><div>${ITEMS[id].text}</div></div>`).join('') || '<div class="jempty">Nothing but lint.</div>';
     jour.innerHTML = `<div class="jbox"><div class="jhead">JOURNAL <span class="jlv">Level ${flags.level || 1}</span><div class="jclose">✕</div></div>
       <div class="jcols"><div class="jcol"><h3>Quests</h3>${active.map(id => qhtml(id, false)).join('') || '<div class="jempty">Nothing to do. Suspicious.</div>'}${done.length ? '<h3>Done</h3>' + done.map(id => qhtml(id, true)).join('') : ''}</div>
-      <div class="jcol"><h3>Skills</h3>${sk}<h3>Pockets</h3>${pockets}</div></div></div>`;
+      <div class="jcol"><h3>Skills</h3>${sk}<h3>Pockets</h3>${pockets}</div></div>
+      <div class="jdev">preview corruption (dev): ${[0, 1, 2, 3].map(n => `<span data-c="${n}"${(flags.corruption || 0) === n ? ' class="on"' : ''}>${n}</span>`).join('')}</div></div>`;
   }
 
   // ---- quest API

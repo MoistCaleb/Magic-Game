@@ -49,6 +49,7 @@ See `DESIGN.md` for the story and the plan.
 - `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
 - `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low
 - `quests.js`: quests and stages, the journal, the compass, pocket items, and spell skills that level up by use
+- `corruption.js`: the corruption tiers: bug parts for enemies and villagers, and buildings going wrong
 - `dialogue.js`: the dialogue box (typewriter text, choices) and portraits rendered from the 3D models
 - `recognizer.js`: rune recognition (a variant of the $1 unistroke recognizer)
 - `lib/three/`: Three.js r170, vendored so the game works offline
