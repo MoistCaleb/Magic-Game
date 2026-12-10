@@ -49,7 +49,7 @@ See `DESIGN.md` for the story and the plan.
 - `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
 - `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low
 - `quests.js`: quests and stages, the journal, the compass, pocket items, and spell skills that level up by use
-- `creatures.js`: the wild creatures (Brambleberry, Thistlehog, Glimwick) and how each tier reshapes them
+- `creatures.js`: the wild creatures, three per region, and how each corruption tier reshapes them
 - `corruption.js`: the corruption tiers for villagers and buildings
 - `dialogue.js`: the dialogue box (typewriter text, choices) and portraits rendered from the 3D models
 - `recognizer.js`: rune recognition (a variant of the $1 unistroke recognizer)

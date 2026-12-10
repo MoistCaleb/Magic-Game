@@ -108,7 +108,7 @@ function thistlehog(K) {
   return { mat, face, ball, R: 1.0, eyes, mouth: new THREE.Vector3(0, -0.3, 1.15), topper: tuft, antAt: new THREE.Vector3(0, 0.62, 0.6), antLen: 0.9, feet, coat, back: -1.0, hop: 0.06 };
 }
 
-function glimwick(K, T) {
+function glimwick(K, sp) {
   const mat = K.toon(0x2f9a6a, 0.2), dark = K.basic(0x120a1c);
   const face = new THREE.Group(); face.position.y = 1.55;
   const pts = [[0.001, -0.95], [0.6, -0.92], [0.5, -0.5], [0.38, -0.05], [0.3, 0.18], [0.001, 0.22]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -119,7 +119,7 @@ function glimwick(K, T) {
   const t = K.mesh(G('hoodtip', () => new THREE.ConeGeometry(0.2, 0.5, 8).translate(0, 0.25, 0)), mat, 0, 0.72, -0.15); t.rotation.x = -0.9; tip.add(t);
   // tattered hem
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const c = K.mesh(G('tatter', () => new THREE.ConeGeometry(0.12, 0.28, 5)), mat, Math.sin(a) * 0.52, -1.0, Math.cos(a) * 0.52); c.rotation.x = Math.PI; face.add(c); }
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(...T.eye) });
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(...sp.eye) });
   const eyes = [-1, 1].map(s => { const e = new THREE.Mesh(sph(0.055, 8, 6), glow); e.position.set(0.11 * s, 0.42, 0.42); e.scale.set(1, 1.4, 0.6); face.add(e); return e; });
   // a candle held out in front: its flame is the spell it charges
   const candle = new THREE.Group(); candle.position.set(0, -0.1, 0.55); face.add(candle);
@@ -127,10 +127,147 @@ function glimwick(K, T) {
   for (const s of [-1, 1]) candle.add(K.mesh(sph(0.08, 6, 4), mat, 0.11 * s, -0.04, 0));
   const core = new THREE.Group(); core.position.y = 0.2; candle.add(core);
   const fl = new THREE.Mesh(sph(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 4, 1.6) })); fl.scale.set(1, 1.7, 1); core.add(fl);
-  return { mat, face, ball, hood, hole, R: 0.5, eyes, glow: true, mouth: new THREE.Vector3(0, 0.3, 0.34), topper: tip, antAt: new THREE.Vector3(0, 0.66, 0.1), antLen: 0.55, feet: [], coat: [], back: -0.3, core, hem: -1.0, float: true };
+  return { mat, face, ball, hood, hole, faceAt: new THREE.Vector3(0, 0.36, 0.3), R: 0.5, eyes, glow: true, mouth: new THREE.Vector3(0, 0.3, 0.34), topper: tip, antAt: new THREE.Vector3(0, 0.66, 0.1), antLen: 0.55, feet: [], coat: [], back: -0.3, core, hem: -1.0, float: true };
 }
 
-const BASES = { grunt: brambleberry, brute: thistlehog, caster: glimwick };
+// ---- the Old Road
+const glowM = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function cuteEyes(face, size, x, y, z, rot = 0.3) { return [-1, 1].map(s => { const e = cuteEye(s, size); e.position.set(x * s, y, z); e.rotation.y = rot * s; face.add(e); return e; }); }
+function glowEyes(face, mat, size, x, y, z) { return [-1, 1].map(s => { const e = new THREE.Mesh(sph(size, 8, 6), mat); e.position.set(x * s, y, z); e.scale.set(1, 1.35, 0.6); face.add(e); return e; }); }
+function smile(face, mat, w, y, z) { const m = new THREE.Mesh(G('smile' + w, () => new THREE.TorusGeometry(w, w * 0.28, 4, 10, Math.PI)), mat); m.rotation.z = Math.PI; m.position.set(0, y, z); face.add(m); }
+function holding(K, face, handMat, z, y) { // two little hands holding something out front; returns the held group
+  const g = new THREE.Group(); g.position.set(0, y, z); face.add(g);
+  for (const s of [-1, 1]) g.add(K.mesh(sph(0.08, 6, 4), handMat, 0.11 * s, -0.04, 0));
+  return g;
+}
+
+function dustbun(K) { // a dust bunny with long ears, tumbles along the road
+  const mat = K.toon(0xd8c8b0, 0.22);
+  const face = new THREE.Group(); face.position.y = 0.58;
+  const ball = K.mesh(sph(0.5, 16, 12), mat); ball.scale.set(1.05, 0.9, 1); face.add(ball);
+  const coat = [];
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, f = K.mesh(sph(0.17, 8, 6), mat, Math.sin(a) * 0.46, (i % 2 ? 0.12 : -0.16), Math.cos(a) * 0.44 - 0.04); if (f.position.z > 0.3) continue; face.add(f); coat.push(f); }
+  const topper = new THREE.Group(); face.add(topper);
+  for (const s of [-1, 1]) { const e = K.mesh(G('ear', () => new THREE.CapsuleGeometry(0.08, 0.36, 3, 8)), mat, 0.15 * s, 0.56, -0.12); e.rotation.set(-0.8, 0, 0.3 * s); e.scale.z = 0.6; topper.add(e); }
+  const eyes = cuteEyes(face, 0.09, 0.17, 0.05, 0.44);
+  face.add(K.mesh(sph(0.04, 6, 4), K.basic(0xff9ab0), 0, -0.05, 0.5, false));
+  smile(face, EYE, 0.04, -0.12, 0.47);
+  const fm = K.toon(0xa89478), feet = [-1, 1].map(s => { const f = K.mesh(sph(0.12, 8, 6), fm, 0.2 * s, 0.07, 0.08); f.scale.set(1, 0.55, 1.3); return f; });
+  return { mat, face, ball, R: 0.5, eyes, mouth: V3(0, -0.15, 0.46), topper, antAt: V3(0, 0.4, 0.1), antLen: 0.5, feet, coat, back: -0.5, hop: 0.22 };
+}
+
+function stumpkin(K) { // a walking tree stump with a moss cap and a mushroom
+  const mat = K.toon(0x9a6a44, 0.2), dark = K.toon(0x6a4428, 0.2);
+  const face = new THREE.Group(); face.position.y = 1.0;
+  const ball = K.mesh(G('stump', () => new THREE.CylinderGeometry(0.92, 1.02, 1.5, 16)), mat); face.add(ball);
+  face.add(K.mesh(G('rings', () => new THREE.CylinderGeometry(0.88, 0.88, 0.06, 16)), K.toon(0xe8c890, 0.25), 0, 0.76, 0, false));
+  const moss = K.mesh(G('moss', () => new THREE.SphereGeometry(0.9, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2)), K.toon(0x6cb85a, 0.22), 0, 0.78, 0); moss.scale.y = 0.3; face.add(moss);
+  const coat = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI * 0.55 + i / 5 * Math.PI * 0.9; const r = K.box(0.12, 1.3, 0.12, dark, Math.cos(a) * 0.97, -0.05, -Math.abs(Math.sin(a)) * 0.97, 0.03); r.rotation.y = -a; face.add(r); coat.push(r); }
+  const topper = new THREE.Group(); face.add(topper);
+  topper.add(K.mesh(G('mstem', () => new THREE.CylinderGeometry(0.07, 0.09, 0.3, 8)), K.toon(0xfff1e0), 0.35, 0.98, -0.2));
+  const cap = K.mesh(G('mcap', () => new THREE.SphereGeometry(0.22, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), K.toon(0xe5484d, 0.25), 0.35, 1.1, -0.2); topper.add(cap);
+  for (const [x, z] of [[0.08, 0.1], [-0.1, 0.04], [0.02, -0.12]]) topper.add(K.mesh(sph(0.035, 6, 4), K.basic(0xffffff), 0.35 + x, 1.27, -0.2 + z, false));
+  const eyes = cuteEyes(face, 0.13, 0.33, 0.22, 0.92, 0.35);
+  smile(face, EYE, 0.07, -0.1, 0.99);
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(sph(0.1, 6, 4), K.basic(0xff9a9a)); b.scale.set(1.2, 0.55, 0.3); b.position.set(0.55 * s, 0.02, 0.82); b.rotation.y = 0.6 * s; face.add(b); }
+  const feet = [];
+  for (const [x, z] of [[-0.7, 0.45], [0.7, 0.45], [-0.7, -0.45], [0.7, -0.45]]) { const f = K.mesh(sph(0.24, 8, 6), dark, x, 0.14, z); f.scale.set(1.1, 0.6, 1.3); feet.push(f); }
+  return { mat, face, ball, R: 1.0, eyes, mouth: V3(0, -0.25, 1.02), topper, antAt: V3(0, 0.75, 0.55), antLen: 0.9, feet, coat, back: -1.05, hop: 0.05,
+    maskGeo: G('stumpmask', () => new THREE.CylinderGeometry(0.92, 1.02, 1.5, 16, 1, true, -Math.PI / 2, Math.PI)) };
+}
+
+function puffcap(K, sp) { // a floating mushroom that holds out a glowing spore
+  const mat = K.toon(0xb48ae0, 0.22), stem = K.toon(0xf4ead8, 0.25);
+  const face = new THREE.Group(); face.position.y = 1.55;
+  const pts = [[0.001, -0.9], [0.36, -0.86], [0.33, -0.4], [0.3, 0.1], [0.001, 0.15]].map(([x, y]) => new THREE.Vector2(x, y));
+  const ball = K.mesh(G('pstem', () => new THREE.LatheGeometry(pts, 12)), stem); face.add(ball);
+  const cap = K.mesh(G('pcap', () => new THREE.SphereGeometry(0.66, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), mat, 0, 0.08, 0); cap.scale.y = 0.75; face.add(cap);
+  const gills = new THREE.Mesh(G('gill', () => new THREE.CircleGeometry(0.64, 16)), K.toon(0xe6d0f0, 0.3)); gills.rotation.x = Math.PI / 2; gills.position.y = 0.07; face.add(gills);
+  const spot = glowM(3, 1.5, 4.5);
+  for (const [a, e] of [[0.3, 0.5], [2.1, 0.7], [3.9, 0.45], [5.2, 0.8], [1.2, 1.25]]) { const d = V3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); const m = new THREE.Mesh(sph(0.07, 6, 4), spot); m.position.set(d.x * 0.64, 0.08 + d.y * 0.48, d.z * 0.64); m.scale.y = 0.5; face.add(m); }
+  const topper = new THREE.Group(); face.add(topper);
+  const curl = K.mesh(G('curl', () => new THREE.TorusGeometry(0.1, 0.03, 5, 10, Math.PI * 1.3)), K.toon(0x7cc46a), 0, 0.62, 0); curl.rotation.y = Math.PI / 2; topper.add(curl);
+  const eyes = cuteEyes(face, 0.08, 0.12, -0.16, 0.3);
+  smile(face, EYE, 0.035, -0.3, 0.31);
+  const held = holding(K, face, stem, 0.46, -0.62);
+  const core = new THREE.Group(); core.position.y = 0.08; held.add(core);
+  core.add(new THREE.Mesh(sph(0.1, 10, 8), glowM(...sp.shot)));
+  return { mat, face, ball, R: 0.5, eyes, mouth: V3(0, -0.36, 0.3), topper, antAt: V3(0, 0.5, 0.15), antLen: 0.5, feet: [], coat: [], back: -0.3, core, hem: -0.9, float: true, faceAt: V3(0, -0.18, 0.28) };
+}
+
+// ---- Ember Hollow
+function cinderling(K) { // a lump of coal with a flame for hair
+  const mat = K.toon(0x45343a, 0.2);
+  const face = new THREE.Group(); face.position.y = 0.6;
+  const ball = K.mesh(sph(0.5, 16, 12), mat); ball.scale.set(1, 0.92, 1); face.add(ball);
+  const ember = glowM(2.2, 0.7, 0.12);
+  for (const [x, y] of [[-0.3, 0.3], [0.33, 0.22], [-0.38, -0.12], [0.4, -0.15], [0.1, 0.4]]) { const m = new THREE.Mesh(sph(0.04, 6, 4), ember); m.position.set(x, y, Math.sqrt(Math.max(0, 0.24 - x * x - y * y))); face.add(m); }
+  const topper = new THREE.Group(); face.add(topper);
+  const f1 = glowM(3, 1, 0.15), f2 = glowM(4, 2.2, 0.5), fl = G('flame', () => new THREE.ConeGeometry(0.12, 0.42, 7).translate(0, 0.21, 0));
+  for (const [x, z, h, m] of [[0, -0.02, 1.2, f1], [-0.12, -0.05, 0.8, f1], [0.13, -0.06, 0.85, f1], [0, 0.02, 0.6, f2]]) { const c = new THREE.Mesh(fl, m); c.position.set(x, 0.38, z); c.scale.set(1, h, 1); c.rotation.z = -x * 1.5; topper.add(c); }
+  const eyes = glowEyes(face, glowM(3, 1.9, 0.5), 0.07, 0.17, 0.06, 0.45);
+  smile(face, glowM(2.4, 0.9, 0.2), 0.045, -0.13, 0.47);
+  const fm = K.toon(0x2a1e22), feet = [-1, 1].map(s => { const f = K.mesh(sph(0.12, 8, 6), fm, 0.2 * s, 0.07, 0.08); f.scale.set(1, 0.55, 1.3); return f; });
+  return { mat, face, ball, R: 0.5, eyes, glow: true, mouth: V3(0, -0.16, 0.47), topper, antAt: V3(0, 0.4, 0.15), antLen: 0.5, feet, coat: [], back: -0.5, hop: 0.2 };
+}
+
+function kilnback(K) { // a tortoise whose shell is a little brick kiln
+  const mat = K.toon(0xc4875a, 0.2), sand = K.toon(0xe8c39a, 0.22), brick = K.toon(0x7a4a34, 0.2);
+  const face = new THREE.Group(); face.position.y = 0.72;
+  const ball = K.mesh(G('dome', () => new THREE.SphereGeometry(1.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), mat); ball.scale.set(1, 0.9, 1.1); face.add(ball);
+  face.add(K.mesh(G('plastron', () => new THREE.CylinderGeometry(1.02, 0.92, 0.24, 16)), sand, 0, -0.06, 0));
+  const coat = [];
+  for (let i = 0; i < 10; i++) { const a = i * 2.39996, el = 0.35 + (i % 3) * 0.35; const n = V3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); const b = K.box(0.3, 0.12, 0.18, brick, n.x * 1.03, n.y * 0.93, n.z * 1.13, 0.03); b.lookAt(n.x * 3, n.y * 3, n.z * 3); face.add(b); coat.push(b); }
+  const topper = new THREE.Group(); face.add(topper);
+  topper.add(K.mesh(G('chim', () => new THREE.CylinderGeometry(0.16, 0.19, 0.5, 8)), brick, 0, 1.05, -0.25));
+  const glow = new THREE.Mesh(G('chimtop', () => new THREE.CircleGeometry(0.13, 8)), glowM(3.5, 1.3, 0.25)); glow.rotation.x = -Math.PI / 2; glow.position.set(0, 1.31, -0.25); topper.add(glow);
+  const head = K.mesh(sph(0.42, 12, 10), sand, 0, 0.25, 1.22); face.add(head);
+  const eyes = cuteEyes(face, 0.1, 0.16, 0.34, 1.57, 0.35);
+  smile(face, EYE, 0.05, 0.16, 1.62);
+  const feet = [];
+  for (const [x, z] of [[-0.72, 0.55], [0.72, 0.55], [-0.72, -0.55], [0.72, -0.55]]) { const f = K.mesh(sph(0.26, 8, 6), sand, x, 0.18, z); f.scale.set(1, 0.75, 1.1); feet.push(f); }
+  return { mat, face, ball, R: 1.0, eyes, mouth: V3(0, 0.08, 1.6), topper, antAt: V3(0, 0.6, 1.25), antLen: 0.7, feet, coat, back: -1.15, hop: 0.04,
+    maskGeo: G('domemask', () => new THREE.SphereGeometry(1.05, 16, 8, 0, Math.PI, 0, Math.PI / 2)) };
+}
+
+function sootwisp(K, sp) { // a little cloud of soot carrying a coal
+  const mat = K.toon(0x4a4250, 0.22), puff = K.toon(0x6a6070, 0.22);
+  const face = new THREE.Group(); face.position.y = 1.55;
+  const pts = [[0.001, -0.85], [0.45, -0.7], [0.5, -0.3], [0.42, 0.15], [0.25, 0.42], [0.001, 0.48]].map(([x, y]) => new THREE.Vector2(x, y));
+  const ball = K.mesh(G('soot', () => new THREE.LatheGeometry(pts, 14)), mat); face.add(ball);
+  const coat = [];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5; const p = K.mesh(sph(0.2, 8, 6), puff, Math.sin(a) * 0.4, 0.3 + (i % 2) * 0.12, Math.cos(a) * 0.36 - 0.05); if (p.position.z > 0.25) continue; face.add(p); coat.push(p); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const c = K.mesh(G('tatter', () => new THREE.ConeGeometry(0.12, 0.28, 5)), mat, Math.sin(a) * 0.38, -0.9, Math.cos(a) * 0.38); c.rotation.x = Math.PI; face.add(c); }
+  const topper = new THREE.Group(); face.add(topper);
+  const curl = K.mesh(G('wisp', () => new THREE.TorusGeometry(0.13, 0.04, 5, 10, Math.PI * 1.4)), puff, 0, 0.6, -0.05); curl.rotation.y = Math.PI / 2; topper.add(curl);
+  const eyes = glowEyes(face, glowM(...sp.eye.map(c => c * 0.5)), 0.06, 0.13, 0.12, 0.43);
+  const held = holding(K, face, mat, 0.5, -0.55);
+  const core = new THREE.Group(); core.position.y = 0.08; held.add(core);
+  core.add(new THREE.Mesh(sph(0.1, 8, 6), glowM(...sp.shot.map(c => c * 0.5))));
+  return { mat, face, ball, R: 0.5, eyes, glow: true, mouth: V3(0, -0.02, 0.44), topper, antAt: V3(0, 0.5, 0.1), antLen: 0.5, feet: [], coat, back: -0.3, core, hem: -0.85, float: true, faceAt: V3(0, 0.1, 0.32) };
+}
+
+// Who lives where. Each region has one of each role: a common melee critter
+// (grunt), a heavy (brute) and a caster that shoots.
+export const SPECIES = {
+  brambleberry: { role: 'grunt', build: brambleberry, eye: [6, 1, 0.2], pal: 'blood', elites: ['Gnawing Thing', 'The Hungry One', 'The Clicker'] },
+  thistlehog: { role: 'brute', build: thistlehog, eye: [4, 0.5, 7], pal: 'void', elites: ['Old Carapace', 'Shellback', 'The Heavy Brood'] },
+  glimwick: { role: 'caster', build: glimwick, eye: [0.6, 7, 1.2], pal: 'toxic', shot: [0.8, 6, 1.4], elites: ['Many-Eyes', 'The Whisperer', 'Lantern Moth'] },
+  dustbun: { role: 'grunt', build: dustbun, eye: [4, 3.4, 2.4], pal: 'dust', elites: ['The Burrower', 'Hollow Ears', 'Old Fluff'] },
+  stumpkin: { role: 'brute', build: stumpkin, eye: [5, 2, 1], pal: 'dust', elites: ['Rootmother', 'The Grub Stump', 'Heartrot'] },
+  puffcap: { role: 'caster', build: puffcap, eye: [3, 1.5, 4.5], pal: 'spore', shot: [3, 1.4, 4.5], elites: ['Spore Mother', 'The Nodding One', 'Gillwhisper'] },
+  cinderling: { role: 'grunt', build: cinderling, eye: [6, 3.5, 0.8], pal: 'fire', fireproof: true, elites: ['Coal-Eater', 'The Smoulder', 'Ashmouth'] },
+  kilnback: { role: 'brute', build: kilnback, eye: [7, 2.4, 0.4], pal: 'fire', fireproof: true, elites: ['The Furnace', 'Brickshell', 'Old Kiln'] },
+  sootwisp: { role: 'caster', build: sootwisp, eye: [6, 2.5, 0.5], pal: 'soot', shot: [6, 2, 0.4], fireproof: true, elites: ['Smokeveil', 'The Choking Lamp', 'Cinder Moth'] },
+};
+export const ROSTER = {
+  crater: { grunt: 'brambleberry', brute: 'thistlehog', caster: 'glimwick' },
+  road: { grunt: 'dustbun', brute: 'stumpkin', caster: 'puffcap' },
+  ember: { grunt: 'cinderling', brute: 'kilnback', caster: 'sootwisp' },
+};
+
 
 // Merge everything under root that doesn't move on its own into one mesh per
 // material. The merged geometry depends only on type and tier, so it's cached.
@@ -166,10 +303,11 @@ function bake(root, key) {
 }
 
 // --------------------------------------------------------------------------
-export function makeCreature(K, type, T, tier) {
+export function makeCreature(K, species, T, tier) {
+  const sp = SPECIES[species];
   const g = new THREE.Group(), root = new THREE.Group(), body = new THREE.Group();
   root.position.y = -T.y; g.add(root); root.add(body);
-  const C = BASES[type](K, T);
+  const C = sp.build(K, sp);
   body.add(C.face); for (const f of C.feet) body.add(f);
   const S = { tier, legs: [], ants: [], mands: [], chain: [], points: [], extraEyes: [] };
   const R = C.R, faceY = C.face.position.y;
@@ -182,7 +320,7 @@ export function makeCreature(K, type, T, tier) {
     }
     // the eyes are too glossy
     for (const e of C.eyes) {
-      if (C.glow) { const x = new THREE.Mesh(sph(0.035, 6, 4), e.material); x.position.set(e.position.x * 0.7, 0.33, 0.44); C.face.add(x); S.extraEyes.push(x); }
+      if (C.glow) { const x = new THREE.Mesh(sph(0.035, 6, 4), e.material); x.position.set(e.position.x * 0.7, e.position.y - 0.09, e.position.z + 0.02); C.face.add(x); S.extraEyes.push(x); }
       else { e.userData.ball.material = GLOSS; const h2 = new THREE.Mesh(sph(0.02, 6, 4), HI); h2.position.set(-0.03, -0.04, 0.04); e.add(h2); }
     }
     // the feet come to points
@@ -225,7 +363,9 @@ export function makeCreature(K, type, T, tier) {
     if (C.float) {
       // the hood is empty. what's inside hangs below.
       for (const e of [...C.eyes, ...S.extraEyes]) e.visible = false;
-      const cl = cluster(K, 5, 0.06); cl.position.set(0.1, 0.36, 0.3); C.face.add(cl);
+      const fa = C.faceAt || new THREE.Vector3(0, 0.36, 0.3);
+      if (!C.hole) { const h = new THREE.Mesh(sph(0.2, 10, 8), K.basic(0x120a1c)); h.position.copy(fa); h.scale.set(1, 1.1, 0.5); C.face.add(h); }
+      const cl = cluster(K, 5, 0.06); cl.position.copy(fa).add(new THREE.Vector3(0.1, 0, 0.02)); C.face.add(cl);
       for (let i = 0; i < 6; i++) {
         const seg = new THREE.Group(); seg.position.set(0, C.hem - 0.1 - i * 0.24, 0);
         const r = 0.3 - i * 0.03, m = K.mesh(sph(1, 10, 8), LARVA); m.scale.set(r, r * 0.75, r); seg.add(m);
@@ -234,7 +374,7 @@ export function makeCreature(K, type, T, tier) {
       }
     } else {
       // the cute face is a mask now, held a little in front of what's wearing it
-      const hemi = G(`mask${R}`, () => new THREE.SphereGeometry(R, 16, 12, 0, Math.PI, 0, Math.PI));
+      const hemi = C.maskGeo || G(`mask${R}`, () => new THREE.SphereGeometry(R, 16, 12, 0, Math.PI, 0, Math.PI));
       C.ball.geometry = hemi; C.ball.children[0].geometry = hemi;
       for (const s of C.coat) s.visible = false;
       C.face.position.z = R * 0.62; C.face.rotation.z = 0.12; C.face.scale.setScalar(0.72);
@@ -258,7 +398,7 @@ export function makeCreature(K, type, T, tier) {
   C.face.userData.anim = true;
   for (const o of [...S.ants, ...S.mands, ...S.chain, ...S.legs.map(L => L.hip)]) o.userData.anim = true;
   if (C.core) C.core.parent.userData.anim = true;
-  const key = type + tier;
+  const key = species + tier;
   bake(C.face, key + 'f'); bake(body, key + 'b');
   for (const seg of S.chain) bake(seg, key + 'c' + S.chain.indexOf(seg));
 

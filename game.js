@@ -8,7 +8,7 @@ import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
 import { createQuests } from './quests.js';
-import { makeCreature } from './creatures.js';
+import { makeCreature, SPECIES, ROSTER } from './creatures.js';
 import { makeKit } from './characters.js';
 
 // =====================================================================
@@ -278,6 +278,9 @@ const PAL = {
   blood: [[5, 0.4, 0.8], [3, 0.2, 0.4], [6, 1.5, 0.8]],
   void: [[3, 0.6, 6], [1.5, 0.3, 4], [5, 2, 8]],
   toxic: [[1, 6, 1.4], [2.5, 7, 2], [0.4, 3, 0.8]],
+  dust: [[3, 2.6, 1.8], [2, 1.6, 1.1], [4, 3.5, 2.6]],
+  spore: [[4, 1.5, 5], [5, 3, 6], [2.5, 0.8, 4]],
+  soot: [[1.2, 1, 1.1], [6, 2, 0.4], [0.6, 0.5, 0.6]],
 };
 
 // =====================================================================
@@ -564,15 +567,17 @@ const TYPES = {
 const iceMat = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2aa8ff, emissiveIntensity: 0.8, transparent: true, opacity: 0.55, roughness: 0.1, flatShading: true });
 
 // Elites: rarer, tougher, one modifier, one corruption tier further along than everything else.
-const ELITE_NAMES = { grunt: ['Gnawing Thing', 'The Hungry One', 'The Clicker'], brute: ['Old Carapace', 'The Heavy Brood', 'Shellback'], caster: ['Many-Eyes', 'The Whisperer', 'Lantern Moth'] };
 const ELITE_MODS = { swift: 'Swift', armored: 'Armored', brood: 'Brood' };
 const EK = makeKit(TOON_GRAD);
+const orbMats = {};
 function makeEnemy(type, x, z, opts = {}) {
-  const T = TYPES[type];
+  // which creature fills this role depends on where it turns up
+  const species = opts.species || ROSTER[regionAt(x, z)][type], sp = SPECIES[species];
+  const T = { ...TYPES[type], eye: sp.eye, pal: PAL[sp.pal], fireproof: !!sp.fireproof };
   const r = T.radius;
   // the world's corruption tier shapes them (elites are a step further gone)
   const elite = !!opts.elite, tier = Math.min(3, (flags.corruption || 0) + (elite ? 1 : 0));
-  const C = makeCreature(EK, type, T, tier);
+  const C = makeCreature(EK, species, T, tier);
   const g = C.group, body = C.body, mat = C.mat;
   if (C.core) g.userData.core = C.core;
   const shell = new THREE.Mesh(geo.shell, iceMat); shell.scale.setScalar(r * 1.45); shell.visible = false; g.add(shell);
@@ -585,10 +590,10 @@ function makeEnemy(type, x, z, opts = {}) {
     hp: T.hp * (1 + 0.1 * (wave - 1)), maxHp: T.hp * (1 + 0.1 * (wave - 1)), radius: r,
     speed: T.speed * (1 + 0.025 * (wave - 1)), flash: 0, frozen: 0, slow: 0, dead: false, spawnT: 0,
     shootT: 2 + Math.random() * 2, phase: Math.random() * 10, hitCd: 0, burnT: 0, aggro: false, home: { x, z }, wander: null, wanderT: 0, baseEmi: mat.emissive.clone(),
-    anim: C.anim, size: 1, elite,
+    anim: C.anim, size: 1, elite, species, sp,
   };
   if (elite) {
-    const names = ELITE_NAMES[type], mods = Object.keys(ELITE_MODS);
+    const names = sp.elites, mods = Object.keys(ELITE_MODS);
     e.mod = mods[(Math.random() * mods.length) | 0];
     e.name = names[(Math.random() * names.length) | 0];
     e.size = 1.4; e.radius *= 1.4; e.hp = e.maxHp = e.maxHp * 3.5;
@@ -1370,12 +1375,13 @@ function spawnerUpdate(dt) {
   const R = REGIONS[state.region] || REGIONS.crater;
   const alive = enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0) + portals.length;
   if (alive >= R.cap) return;
-  for (let t = 0; t < 14; t++) {
+  for (let t = 0; t < 40; t++) { // the road is narrow, so try a good few spots
     const a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 24;
     const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
-    if (world.knownAt(x, z) < 0.9) continue;
+    if (world.knownAt(x, z) < 0.65) continue; // the road strip never reads as fully known
     if (Math.hypot(x - GEO.home.x, z - GEO.home.z) < 24) continue; // the village is safe(ish)
     const roll = Math.random(), reg = regionAt(x, z);
+    if (reg !== state.region && t < 32) continue; // prefer what lives where you are
     const type = reg === 'ember' ? (roll < 0.45 ? 'grunt' : roll < 0.75 ? 'caster' : 'brute') : (roll < 0.72 ? 'grunt' : roll < 0.93 ? 'caster' : 'brute');
     if (Math.random() < 0.08) { spawnPortal(type, x, z, true); return; } // an elite, alone
     const pack = type === 'grunt' ? 1 + (Math.random() * 3 | 0) : 1;
@@ -1767,7 +1773,7 @@ function update(dtReal) {
     // Molten ground burns anything standing in it
     const heatHere = terrain.heatAt(e.pos.x, e.pos.z);
     e.burnT -= dt;
-    if (heatHere > 0.3 && e.burnT <= 0 && e.type !== 'caster') {
+    if (heatHere > 0.3 && e.burnT <= 0 && e.type !== 'caster' && !e.T.fireproof) {
       e.burnT = 0.4;
       damage(e, 45 * heatHere * 0.4, { numColor: '#ff7a3a', noUlt: true });
       P.burst(tmpV.set(e.pos.x, gy + 0.3, e.pos.z), 8, 4, PAL.fire, 0.35, 0.5, { up: 2, lift: 2 });
@@ -1899,12 +1905,13 @@ function text(el, v) { if (el._t !== v) { el._t = v; el.textContent = v; } }
 function enemyShoot(e) {
   const from = e.pos.clone().add(new THREE.Vector3(0, 0, 0));
   const dir = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize();
-  const mesh = new THREE.Mesh(sphereGeo, MAT.orb);
+  const orb = orbMats[e.species] || (orbMats[e.species] = new THREE.MeshBasicMaterial({ color: new THREE.Color(...(e.sp.shot || [0.8, 6, 1.4])) }));
+  const mesh = new THREE.Mesh(sphereGeo, orb), pal = e.T.pal;
   mesh.scale.setScalar(0.3); mesh.position.copy(from);
-  P.burst(mesh.position, 20, 5, PAL.toxic, 0.35, 0.4);
+  P.burst(mesh.position, 20, 5, pal, 0.35, 0.4);
   addProjectile({
     mesh, pos: mesh.position, vel: dir.multiplyScalar(10), life: 3.5, radius: 0.3, enemy: true, dmg: 12,
-    trail() { const c = PAL.toxic[(Math.random() * 3) | 0]; P.spawn(this.pos.x, this.pos.y, this.pos.z, (Math.random() - .5), (Math.random() - .5), (Math.random() - .5), c[0], c[1], c[2], 0.35, 0.35); },
+    trail() { const c = pal[(Math.random() * pal.length) | 0]; P.spawn(this.pos.x, this.pos.y, this.pos.z, (Math.random() - .5), (Math.random() - .5), (Math.random() - .5), c[0], c[1], c[2], 0.35, 0.35); },
   });
 }
 
@@ -2016,7 +2023,8 @@ function adaptResolution(dtReal) {
 function prewarm() {
   const take = [['ring', 24], ['ringThick', 3], ['sphere', 16], ['spike', 48], ['bolt', 12]]
     .map(([k, n]) => [k, Array.from({ length: n }, () => POOL[k].get())]);
-  const extras = [MAT.boltCore, MAT.boltHalo, MAT.fireCore, MAT.fireShell, MAT.aura, MAT.orb].map(m => new THREE.Mesh(sphereGeo, m));
+  for (const [k, sp] of Object.entries(SPECIES)) if (sp.shot) orbMats[k] = new THREE.MeshBasicMaterial({ color: new THREE.Color(...sp.shot) });
+  const extras = [MAT.boltCore, MAT.boltHalo, MAT.fireCore, MAT.fireShell, MAT.aura, MAT.orb, ...Object.values(orbMats)].map(m => new THREE.Mesh(sphereGeo, m));
   extras.push(new THREE.Mesh(rockGeo, MAT.rock), new THREE.Mesh(sphereGeo, iceMat), new THREE.Mesh(magmaGeo, magmaMat), new THREE.Mesh(sphereGeo, MAT.void));
   debrisMesh.count = 1; debrisMesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0.001, 0.001, 0.001));
   for (const m of extras) scene.add(m);
