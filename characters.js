@@ -143,6 +143,24 @@ export function animMantis(m, dt, time, speed, mood = 'idle') {
 // ---------------------------------------------------------------------------
 // Villagers: same chibi proportions as Mote.
 // ---------------------------------------------------------------------------
+// A hat turned on a lathe: a crown that sits over the head and a brim that flares out
+// and droops. back > 0 stretches the brim out behind (a sou'wester); front < 1 narrows it.
+function brimHat(K, mat, { crownR, topR, crownH, brimR, droop = 0.04, back = 0, backDroop = 0, front = 1, round = false }) {
+  const prof = round
+    ? [[0.001, crownH], [topR * 0.55, crownH * 0.97], [topR * 0.85, crownH * 0.85], [crownR * 0.97, crownH * 0.5], [crownR, 0.02]]
+    : [[0.001, crownH], [topR * 0.96, crownH], [topR, crownH * 0.94], [crownR, 0.02]];
+  prof.push([crownR + 0.01, 0], [brimR, -droop], [brimR - 0.01, -droop - 0.04], [crownR, -0.035], [0.001, -0.035]);
+  const geo = new THREE.LatheGeometry(prof.reverse().map(([x, y]) => new THREE.Vector2(x, y)), 28); // bottom to top, so the faces point out
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z); if (r <= crownR + 0.005) continue;
+    const t = Math.min(1, (r - crownR) / (brimR - crownR));
+    if (z < 0) { const k = -z / r; pos.setZ(i, z * (1 + back * t * k)); pos.setY(i, pos.getY(i) - backDroop * t * k); }
+    else { const k = z / r; pos.setZ(i, z * (1 - (1 - front) * t * k)); }
+  }
+  geo.computeVertexNormals();
+  return K.mesh(geo, mat);
+}
 export function makeVillager(K, o) {
   const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig);
   const outfit = K.toon(o.outfit, 0.18), skin = K.toon(o.skin ?? 0xffd6c2, 0.2), hair = K.toon(o.hair, 0.2), trim = K.toon(o.trim ?? 0xffffff, 0.2);
@@ -197,17 +215,14 @@ export function makeVillager(K, o) {
     const br = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 4), rim); br.rotation.z = Math.PI / 2; br.position.set(0, 0.0, 0.52); x.glasses.add(br);
     head.add(x.glasses);
   }
-  if (o.style === 'souwester') { // Fen: a yellow rain hat with a long back brim
-    const hatM = K.toon(0xf2c43a, 0.2);
-    const cap = K.mesh(new THREE.SphereGeometry(0.55, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), hatM, 0, 0.08, -0.02); head.add(cap);
-    const brim = K.mesh(new THREE.CylinderGeometry(0.66, 0.74, 0.05, 20), hatM, 0, 0.12, -0.08); brim.rotation.x = 0.18; head.add(brim);
-    x.hat = cap; x.brim = brim;
+  if (o.style === 'souwester') { // Fen: a yellow rain hat, its brim long at the back
+    const hat = brimHat(K, K.toon(0xf2c43a, 0.2), { crownR: 0.6, topR: 0.54, crownH: 0.5, brimR: 0.78, droop: 0.07, back: 0.45, backDroop: 0.16, front: 0.8, round: true });
+    hat.position.set(0, 0.11, -0.06); head.add(hat); x.hat = x.brim = hat;
   }
   if (o.style === 'brim') { // Wick: a wide hat pulled low, so you never quite see his eyes
-    const hatM = K.toon(0x2e2a3a, 0.15);
-    const brim = K.mesh(new THREE.CylinderGeometry(0.78, 0.8, 0.05, 22), hatM, 0, 0.16, 0.02); brim.rotation.x = 0.12; head.add(brim);
-    const crown = K.mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.42, 18), hatM, 0, 0.38, -0.02); head.add(crown);
-    x.hat = crown; x.brim = brim;
+    const hat = brimHat(K, K.toon(0x2e2a3a, 0.15), { crownR: 0.59, topR: 0.47, crownH: 0.48, brimR: 0.92, droop: 0.06 });
+    hat.position.set(0, 0.1, -0.05); head.add(hat); x.hat = x.brim = hat;
+    for (const h of hairs.slice(1)) h.visible = false; // the fringe is under the hat
   }
   // held props
   if (o.prop === 'rod') { // a fishing rod held out over the water

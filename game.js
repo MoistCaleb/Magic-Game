@@ -1485,19 +1485,23 @@ function fadeThrough(mid, after) {
 function enterRoom(id) {
   const room = interiors.rooms[id]; if (!room || state.indoor || state.mode !== 'play') return;
   sfx('hit');
-  fadeThrough(() => {
-    state.outside = village.doorOut(id);
-    for (const e of enemies) despawn(e);
-    for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
-    state.indoor = id; room.scene.add(wizard); renderPass.scene = room.scene;
-    player.pos.copy(room.spawn); player.vel.set(0, 0, 0); player.facing = Math.PI; wizard.rotation.y = Math.PI;
-    inCam.snap = true;
-  });
+  fadeThrough(() => placeIndoors(id));
+}
+function placeIndoors(id, at, yaw = Math.PI) {
+  const room = interiors.rooms[id];
+  state.outside = village.doorOut(id);
+  for (const e of enemies) despawn(e);
+  for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
+  state.indoor = id; room.scene.add(wizard); renderPass.scene = room.scene;
+  player.pos.copy(at || room.spawn); player.vel.set(0, 0, 0); player.facing = yaw; wizard.rotation.y = yaw;
+  if (id === 'mote') village.catHome();
+  inCam.snap = true;
 }
 function exitRoom() {
   if (!state.indoor || state.mode !== 'play') return;
   fadeThrough(() => {
-    const o = state.outside; state.indoor = null; scene.add(wizard); renderPass.scene = scene;
+    const o = state.outside; state.indoor = null; scene.add(wizard); renderPass.scene = scene; village.catOut(o);
+    if (flags.introOut === false) storyT = 3.4; // let the place name fade before the first scene outside
     player.pos.set(o.x, groundAt(o.x, o.z), o.z); player.vel.set(0, 0, 0); player.facing = o.yaw; wizard.rotation.y = o.yaw;
     camTarget.set(o.x, player.pos.y, o.z); state.spawnT = 3;
   });
@@ -1516,7 +1520,8 @@ function setCorruption(n, preview = false) {
 }
 function storyBeat() { // scripted scenes that play when their moment comes
   if (state.mode !== 'play' || village.dialogue.active || player.dead) return;
-  if (!flags.intro) village.talk('intro', () => { flags.intro = true; quests.setStage('glimmer', 10); quests.setStage('lantern', 10); });
+  if (!flags.intro) village.talk('intro', () => { flags.intro = true; flags.introOut = false; quests.setStage('lantern', 10); });
+  else if (flags.introOut === false && !state.indoor) village.talk('introOut', () => { flags.introOut = true; quests.setStage('glimmer', 10); flags.tracked = 'glimmer'; });
   else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; });
 }
 // Lantern Night: dusk in the square, the speech with a hole in it, the song with a hole in it,
@@ -1625,8 +1630,9 @@ function beginPlay(fresh) {
   const loaded = !fresh && loadGame();
   state.mode = 'play'; state.spawnT = 3;
   village.cat.pos.set(player.pos.x - 1.5, 0, player.pos.z + 1);
+  if (!flags.intro) { const R = interiors.rooms.mote; placeIndoors('mote', R.wake, Math.PI / 2); } // a new game starts at home, just up
   storyT = flags.intro ? 0 : 2.6;
-  if (flags.intro) banner(loaded ? 'WELCOME BACK<small>the mist hasn\'t moved. probably.</small>' : 'BRAMBLEFORD<small>the air smells of rain and old smoke</small>', 3);
+  if (flags.intro && flags.introOut !== false) banner(loaded ? 'WELCOME BACK<small>the mist hasn\'t moved. probably.</small>' : 'BRAMBLEFORD<small>the air smells of rain and old smoke</small>', 3);
 }
 document.getElementById('newGame').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();

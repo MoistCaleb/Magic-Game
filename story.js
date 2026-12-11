@@ -220,6 +220,14 @@ export function createVillage(ctx) {
   // ---- Whiskers
   const cat = makeMantis(K);
   cat.pos = new THREE.Vector3(player.pos.x - 1.5, 0, player.pos.z + 1); cat.vel = new THREE.Vector3(); cat.mood = 'idle'; cat.stareT = 40 + Math.random() * 40;
+  // Mote's own house is Whiskers' house too: it comes in with him and waits by its cushion
+  function catHome() { const R = ctx.interiors.rooms.mote; R.scene.add(cat.group); cat.indoor = true; cat.pos.copy(R.catSpot); cat.vel.set(0, 0, 0); cat.group.position.copy(cat.pos); }
+  function catOut(o) { if (!cat.indoor) return; scene.add(cat.group); cat.indoor = false; cat.pos.set(o.x - Math.sin(o.yaw) * 0.6 + Math.cos(o.yaw) * 1.2, 0, o.z - Math.cos(o.yaw) * 0.6 - Math.sin(o.yaw) * 1.2); cat.pos.y = groundAt(cat.pos.x, cat.pos.z); cat.group.position.copy(cat.pos); cat.spot = null; }
+  // the Mayor's letter, on the mat inside the front door
+  const LETTER = (() => { const R = ctx.interiors.rooms.mote; return new THREE.Vector3(0.5, 0, R.D / 2 - 1.1); })();
+  const letter = K.box(0.36, 0.02, 0.26, K.toon(0xfff1d8, 0.3), LETTER.x, 0.02, LETTER.z, 0); letter.rotation.y = 0.4;
+  letter.add(K.box(0.08, 0.025, 0.08, K.toon(0xd94a5a, 0.2), 0, 0.005, 0, 0)); // a wax seal
+  ctx.interiors.rooms.mote.scene.add(letter); letter.visible = !flags.intro;
   scene.add(cat.group);
 
   // ---- villagers
@@ -639,21 +647,24 @@ export function createVillage(ctx) {
       L('n', 'he came back.', { slow: true }),
     ],
     // ---- the village
-    intro: () => [
-      L('whiskers', 'Mrrrow.'),
+    intro: () => { const R = ctx.interiors.rooms.mote; return [
+      L('whiskers', 'Mrrrow.', { cam: 'two whiskers mote' }),
       L('mote', "Morning, Whiskers! Did you sleep on the roof again?"),
       L('whiskers', 'Mrow.'),
       L('mote', "Me neither. I had the strangest dream. There was fire, and a road, and somebody kept shouting a name..."),
       L('mote', "...Oh well! It's gone now."),
-      L('n', 'A letter has been pushed under your door. It smells of custard.', { cam: 'look home' }),
-      L('n', '"Dearest Mote, LANTERN NIGHT approaches! The village requires your magnificent assistance with the preparatory festivities. Please attend at your earliest inconvenience. Yours municipally, MAYOR PUDDING (the Mayor)"'),
+      L('n', 'A letter has been pushed under your door. It smells of custard.', { cam: `look ${LETTER.x.toFixed(1)},${LETTER.z.toFixed(1)}` }),
+      L('n', '"Dearest Mote, LANTERN NIGHT approaches! The village requires your magnificent assistance with the preparatory festivities. Please attend at your earliest inconvenience. Yours municipally, MAYOR PUDDING (the Mayor)"', { act: () => { letter.visible = false; } }),
       L('mote', 'Lantern Night! I love Lantern Night.', { cam: 'close mote' }),
       L('mote', "It's when we, um...[pause] light the lanterns. For the...[pause]"),
       L('mote', "Well! I'm sure someone remembers."),
-      L('whiskers', '...', { slow: true, act: () => { cat.mood = 'nervous'; } }),
+      L('whiskers', '...', { slow: true, cam: 'two whiskers mote', act: () => { cat.mood = 'nervous'; } }),
+      L('mote', "Come on, Whiskers. Let's go and be magnificently assistant.", { act: () => { cat.mood = 'idle'; } }),
+    ]; },
+    introOut: () => [ // the first step outside
       L('whiskers', 'Mrrp! Mrrp!', { act: () => { cat.mood = 'talk'; }, cam: `look ${ctx.shard.pos.x.toFixed(1)},${ctx.shard.pos.z.toFixed(1)}` }),
       L('mote', "Hm? What's that sparkly thing past the square? Was that always there?"),
-      L('whiskers', 'Mrow.'),
+      L('whiskers', 'Mrow.', { cam: 'two whiskers mote' }),
       L('mote', "Alright, alright, I'll go look. Honestly. Who's the wizard here?", { act: () => { cat.mood = 'idle'; } }),
     ],
     afterShard: () => [
@@ -813,6 +824,7 @@ export function createVillage(ctx) {
   // things you can talk to: [id, getPosition, range, label]
   const targets = [
     { id: 'whiskers', at: () => cat.pos, r: 2.2 },
+    { id: 'whiskers', room: 'mote', at: () => cat.pos, r: 2.2 }, // at home it waits for you inside
     { id: 'maple', at: () => npcs.maple.pos, r: 2.8 },
     { id: 'bun', at: () => npcs.bun.pos, r: 2.6 },
     { id: 'hettie', at: () => npcs.hettie.pos, r: 2.8 },
@@ -853,7 +865,7 @@ export function createVillage(ctx) {
     speakerId = id;
     btn.classList.add('hidden');
     const lines = SCRIPTS[id]();
-    const partner = ({ twins: 'clover', intro: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote' })[id] || id;
+    const partner = ({ twins: 'clover', intro: 'whiskers', introOut: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote' })[id] || id;
     sceneCam.start(partner);
     faceId = partner === 'mote' ? null : partner; // who Mote turns to during the scene
     let shot = null;
@@ -881,11 +893,14 @@ export function createVillage(ctx) {
   // ---- per-frame
   let smokeT = 0;
   function update(dt, time) {
-    if (state.indoor) return updateIndoor(dt);
+    if (state.indoor) return updateIndoor(dt, time);
     // Whiskers: trot after Mote, a little behind and to the left
     const f = player.facing, bx = Math.sin(f), bz = Math.cos(f);
     let tx = player.pos.x - bx * 1.6 - bz * 1.3, tz = player.pos.z - bz * 1.6 + bx * 1.3;
-    if (state.mode === 'dialogue') { tx = player.pos.x - bz * 1.6 + bx * 0.6; tz = player.pos.z + bx * 1.6 + bz * 0.6; }
+    if (state.mode === 'dialogue') { // pick a spot beside Mote once, and stay there: Mote turns to face the cat, so a spot that follows his facing chases itself round in circles
+      if (!cat.spot) cat.spot = { x: player.pos.x - bz * 1.6 + bx * 0.6, z: player.pos.z + bx * 1.6 + bz * 0.6 };
+      tx = cat.spot.x; tz = cat.spot.z;
+    } else cat.spot = null;
     if (fest.on) { tx = sq.x - 1.6; tz = sq.z + 7.1; } // on Lantern Night it sits on Mote's far side from Bun
     if (cat.pin) { tx = cat.pin.x; tz = cat.pin.z; } // a scene put it somewhere
     const dx = tx - cat.pos.x, dz = tz - cat.pos.z, d = Math.hypot(dx, dz);
@@ -976,7 +991,12 @@ export function createVillage(ctx) {
     if (dlg.active && faceId) { const sp2 = speakerPos(faceId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
     dlg.update(dt);
   }
-  function updateIndoor(dt) {
+  function updateIndoor(dt, time) {
+    if (cat.indoor && state.indoor === 'mote') { // sits where it sits, and watches him
+      let dr = Math.atan2(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z) - cat.group.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      cat.group.rotation.y += dr * Math.min(1, dt * 4); cat.look = 0;
+      animMantis(cat, dt, time, 0, dlg.active && dlg.speaker === 'whiskers' && cat.mood === 'idle' ? 'talk' : cat.mood);
+    }
     pickNear();
     if (dlg.active && faceId) { const sp2 = speakerPos(faceId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
     dlg.update(dt);
@@ -1001,7 +1021,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, catHome, catOut, npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     onFrost, iceAt, festival, hangLanterns, pickups, pond, LOSTSPOTS, PALM,
     markers: {
       sunpetal: () => LOSTSPOTS.sunpetal, page7: () => LOSTSPOTS.page7,

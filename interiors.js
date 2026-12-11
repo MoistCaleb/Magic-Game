@@ -105,6 +105,7 @@ export function createInteriors(K) {
     r.solid(3.1, bz, 1.05, 0.55); r.spots.desk = new THREE.Vector3(2.4, 0, bz + 0.9);
     const cush = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.18, 14), K.toon(0x7fb069, 0.2)); cush.position.set(-1.6, 0.09, bz + 2.1); g.add(cush);
     r.spots.catbed = new THREE.Vector3(-1.2, 0, bz + 2.4);
+    r.catSpot = new THREE.Vector3(0.7, 0, bz - 1.0); r.wake = new THREE.Vector3(-1.6, 0, bz + 0.3); // where Whiskers waits, and where Mote gets up
     g.add(K.box(2.2, 0.03, D - 6, K.toon(0x8a3a5a, 0.18), 0, 0.02, -1, 0));
     shelves(r, -1, D / 2 - 8, -D / 2 + 2); shelves(r, 1, D / 2 - 8, -D / 2 + 2);
     for (let z = D / 2 - 9; z > -D / 2 + 3; z -= 7) lamp(r, (Math.round(z) % 2 ? 1.5 : -1.5), z);

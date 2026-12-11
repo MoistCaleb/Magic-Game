@@ -356,9 +356,9 @@ function fen(K, v, tier) {
   let jaw = null; const wings = [];
   if (tier >= 2) {
     // the hat pulled down, over eyes that are far too big
-    x.brim.rotation.x = 0.42; x.brim.position.y -= 0.05;
+    x.hat.rotation.x = 0.18; x.hat.position.y -= 0.03;
     for (const e of v.eyes) e.visible = false;
-    for (const s of [-1, 1]) { const e = K.ink(new THREE.Mesh(ball, eyeM)); e.scale.set(0.22, 0.2, 0.18); e.position.set(0.22 * s, 0.04, 0.34); head.add(e); }
+    for (const s of [-1, 1]) { const e = K.ink(new THREE.Mesh(ball, eyeM)); e.scale.set(0.2, 0.15, 0.16); e.position.set(0.21 * s, -0.12, 0.36); head.add(e); }
     // a tail
     const n = tier >= 3 ? 10 : 6;
     for (let i = 0; i < n; i++) { const u = i / n, m = K.ink(new THREE.Mesh(ball, i % 2 ? teal : SHELL)); m.scale.set(0.09 - u * 0.04, 0.09 - u * 0.04, 0.12); m.position.set(0, 0.34 - u * u * 0.26 - (i === n - 1 ? 0.04 : 0), -0.42 - i * 0.14); m.rotation.x = u * 0.4; rig.add(m); }
@@ -385,14 +385,14 @@ function fen(K, v, tier) {
 function wick(K, v, tier) {
   const { head, rig, x } = v;
   const glow = new THREE.MeshPhongMaterial({ color: 0x8a9a3a, specular: 0xf0ffb0, shininess: 50 }), base = new THREE.Color(2.2, 2.9, 0.7);
-  x.brim.rotation.x = 0.3; x.brim.position.y -= 0.06; x.hat.position.y -= 0.04; // lower, every time you see him
+  x.hat.rotation.x = 0.04 + tier * 0.04; x.hat.position.y -= 0.015 * tier; // lower, every time you see him
   const under = new THREE.Mesh(ball, glow); under.scale.set(0.3, 0.04, 0.3); under.position.y = 0.03; rig.add(under);
   if (tier >= 2) {
     // a lit abdomen under the coat tails
     const n = tier >= 3 ? 6 : 4;
     for (let i = 0; i < n; i++) { const lit = i >= n - (tier >= 3 ? 3 : 2), r = 0.16 + (tier >= 3 ? 0.08 : 0) - i * 0.012; const m = lit ? new THREE.Mesh(ball, glow) : K.ink(new THREE.Mesh(ball, SHELL)); m.scale.set(r, r * 0.8, r * 0.9); m.position.set(0, 0.28 - i * 0.05, -0.3 - i * (tier >= 3 ? 0.2 : 0.15)); rig.add(m); }
     // antennae from under the brim, bent down over his face
-    for (const s of [-1, 1]) { const a = V(0.14 * s, 0.1, 0.42), k = V(0.3 * s, 0.0, 0.7), tip = V(0.34 * s, -0.38, 0.74); head.add(bone(a, k, 0.014), bone(k, tip, 0.012)); }
+    for (const s of [-1, 1]) { const a = V(0.14 * s, -0.04, 0.44), k = V(0.3 * s, -0.1, 0.68), tip = V(0.34 * s, -0.44, 0.72); head.add(bone(a, k, 0.014), bone(k, tip, 0.012)); }
     // in the shade of the hat, two little lights
     for (const e of v.eyes) e.visible = false;
     for (const s of [-1, 1]) { const e = new THREE.Mesh(ball, glow); e.scale.set(0.035, 0.03, 0.02); e.position.set(0.16 * s, -0.02, 0.46); head.add(e); }
