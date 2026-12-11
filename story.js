@@ -703,6 +703,26 @@ export function createVillage(ctx) {
       L('n', 'Forty-one lines, in tall thin handwriting. Every one says the same thing:'),
       L('n', 'he came back.', { slow: true }),
     ],
+    // ---- the morning after: the end of Act 1, and the way into Act 2
+    morningAfter: () => [
+      L('n', 'Morning. The lanterns are still up there.', { cam: 'up hand slow' }),
+      L('n', "They haven't moved all night."),
+      L('n', "In the daylight you can see them very slightly turning, all together, like they're looking at something.", { cam: 'hold' }),
+      L('n', 'Toward the marsh.', { cam: 'wide mote slow' }),
+      L('whiskers', 'meow.', { cam: 'two whiskers mote' }),
+      L('mote', "You've been saying that a lot since last night."),
+      L('mote', 'It suits you! Very cat.'),
+      L('whiskers', 'meow.', { slow: true }),
+    ],
+    marshEdge: () => [
+      L('n', "Past the drowned chapel the ground goes soft, and then it isn't ground at all.", { cam: 'look marsh' }),
+      L('n', 'The fog here is as thick as wool. It does not move for the wind.'),
+      L('n', 'Far off inside it, lights. A great many lights, in rows, one in every window.', { cam: 'look marsh push slow' }),
+      L('mote', "Somebody's home.", { cam: 'close mote' }),
+      L('mote', "I'd need a light that could burn through that. A proper one."),
+      L('n', 'Your hand closes, a little, around something that is not there yet.', { cam: 'close mote push' }),
+      L('whiskers', '......', { slow: true }),
+    ],
     // ---- Ember Hollow
     emberLava: () => [
       L('n', 'Past the ash, a ring of lava, still molten, around an island of broken walls.', { cam: 'look workshop' }),
@@ -993,7 +1013,7 @@ export function createVillage(ctx) {
     speakerId = id;
     btn.classList.add('hidden');
     const lines = greeting(id) || (SCRIPTS[id] || ext.scripts?.[id])();
-    const partner = ({ kindleMeet: 'kindle', kindleAgain: 'kindle', kindleEnd: 'kindle', emberLava: 'mote', emberCooled: 'mote', twins: 'clover', intro: 'whiskers', introOut: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote', ...ext.partner })[id] || id;
+    const partner = ({ kindleMeet: 'kindle', kindleAgain: 'kindle', kindleEnd: 'kindle', emberLava: 'mote', emberCooled: 'mote', twins: 'clover', intro: 'whiskers', introOut: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', morningAfter: 'whiskers', marshEdge: 'mote', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote', ...ext.partner })[id] || id;
     sceneCam.start(partner);
     faceId = partner === 'mote' ? null : partner; // who Mote turns to during the scene
     let shot = null;

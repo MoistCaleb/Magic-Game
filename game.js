@@ -1361,7 +1361,18 @@ function knows(k) { return k === 'bolt' || k === 'fireball' || (flags.spells || 
 function learnSpell(k, quiet) {
   if (knows(k)) return;
   (flags.spells ||= []).push(k);
-  if (!quiet) quests.notify('SPELL REMEMBERED', `${SPELLS[k].label.replace(/^\w/, c => c)}: ${SPELL_HOW[k] || ''}`, SPELLS[k].color);
+  if (!quiet) { quests.notify('SPELL REMEMBERED', `${SPELLS[k].label.replace(/^\w/, c => c)}: ${SPELL_HOW[k] || ''}`, SPELLS[k].color); nudge('sbtn'); }
+}
+// first-time hints: a button glows until it's been opened (the spell book after a new spell, the map once there's somewhere to go)
+{
+  const st = document.createElement('style');
+  st.textContent = '@keyframes nudge { 0%,100% { box-shadow: 0 0 0 0 rgba(255,214,110,.0); } 50% { box-shadow: 0 0 0 6px rgba(255,214,110,.55); } } .nudge { animation: nudge 1.4s ease-in-out infinite; border-color: #ffd66e !important; color: #ffe9a8 !important; } .nudge::after { content: "NEW"; position: absolute; right: -6px; top: -9px; font-size: 9px; padding: 1px 4px; border-radius: 6px; background: #ffd66e; color: #3a2408; letter-spacing: .08em; }';
+  document.head.appendChild(st);
+}
+function nudge(id) {
+  const el = document.getElementById(id); if (!el) return;
+  (flags.nudge ||= {})[id] = 1; el.classList.add('nudge');
+  el.addEventListener('pointerdown', () => { el.classList.remove('nudge'); delete flags.nudge[id]; }, { once: true });
 }
 // Stone Spikes: a line of rock bursts up out of the ground toward the nearest enemy.
 const earthMat = new THREE.MeshToonMaterial({ color: 0x9a7a5a, gradientMap: TOON_GRAD });
@@ -1588,7 +1599,7 @@ const shard = (() => {
 })();
 let reveal = null;
 function revealEmberRoad() {
-  flags.emberRoad = true; quests.setStage('glimmer', 20); learnSpell('fireball');
+  flags.emberRoad = true; quests.setStage('glimmer', 20); learnSpell('fireball'); nudge('mbtn');
   shard.g.visible = false;
   P.burst(shard.pos.clone().setY(shard.pos.y + 1.2), 80, 9, [[2.2, 1.6, 4], [1.2, 1.5, 4], [3, 3, 4]], 0.5, 0.8, { up: 3 });
   shockwave(shard.pos, 6, new THREE.Color(1.5, 1, 4), 0.6);
@@ -1754,9 +1765,30 @@ function startLanternNight() {
     if (quests.stage('glimmer') >= 40) quests.setStage('glimmer', 100);
     if ((flags.corruption || 0) < 1) setCorruption(1);
     weather.force(null); state.spawnT = 8;
-    banner('LANTERN NIGHT<small>the lanterns are still up there</small>', 3.2);
     saveGame();
+    actCard('END OF ACT ONE', 'The Lost Things', () => fadeThrough(() => { // the morning after, by the statue
+      const sq = GEO.square, px = sq.x + 2.5, pz = sq.z + 7;
+      player.pos.set(px, groundAt(px, pz), pz); player.facing = Math.PI; wizard.rotation.y = player.facing; player.vel.set(0, 0, 0);
+      village.cat.pos.set(px - 1.4, 0, pz + 0.6); camTarget.copy(player.pos);
+      state.duskTo = 0; state.dusk = 0; weather.force({ wind: 0.2, rain: 0, snap: true, wet: 0.3 }); setTimeout(() => weather.force(null), 60000);
+    }, () => village.talk('morningAfter', () => actCard('ACT TWO', 'The Missing People', () => {
+      quests.setStage('missing', 10);
+      banner('THE MISSING PEOPLE<small>the lanterns are looking toward the marsh</small>', 3.2);
+      saveGame();
+    }))));
   }))));
+}
+// a title card between acts: black, two lines, tap (or wait) to go on
+const actEl = document.createElement('div');
+actEl.style.cssText = 'position:fixed;inset:0;z-index:45;background:#07050e;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 1.2s;font-family:Georgia,serif;color:#e8dcff;text-align:center';
+document.body.appendChild(actEl);
+function actCard(head, sub, after) {
+  actEl.innerHTML = `<div style="letter-spacing:.5em;font-size:clamp(14px,2.4vw,20px);opacity:.7">${head}</div><div style="font-style:italic;font-size:clamp(30px,6.5vw,60px);margin-top:14px">${sub}</div>`;
+  const was = state.mode; state.mode = 'card'; actEl.style.pointerEvents = 'auto'; actEl.style.opacity = '1';
+  let done = false;
+  const go = () => { if (done) return; done = true; actEl.style.opacity = '0'; actEl.style.pointerEvents = 'none'; state.mode = was === 'card' ? 'play' : (was === 'dialogue' ? 'play' : was); setTimeout(after, 500); };
+  setTimeout(() => actEl.addEventListener('pointerdown', go, { once: true }), 1800);
+  setTimeout(go, 5200);
 }
 
 function respawn() {
@@ -1819,6 +1851,8 @@ function loadGame() {
   if (flags.intro && !flags.quests?.lantern) flags.quests.lantern = 10; // older saves
   if (flags.emberRoad) learnSpell('fireball', true); if (flags.emberLava) learnSpell('nova', true); if (flags.kindle) learnSpell('ult', true); // older saves
   village.setTier(flags.corruption || 0); applyCorruptionLook();
+  for (const id of Object.keys(flags.nudge || {})) setTimeout(() => nudge(id), 0);
+  if (flags.lanternNight && !flags.quests?.missing) flags.quests.missing = 10; // saves from before Act 1 had an ending
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
   if (flags.lanternNight) village.hangLanterns();
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
@@ -1895,7 +1929,7 @@ function update(dtReal) {
   if (juice.slowmo > 0) { juice.slowmo -= dtReal; ts = Math.min(ts, 0.35); }
   juice.timeScale += (ts - juice.timeScale) * Math.min(1, dtReal * 20);
   if (ts < 0.1) juice.timeScale = ts;
-  const dt = (state.mode === 'book' || state.mode === 'journal' || state.mode === 'map') ? 0 : dtReal * juice.timeScale; // the book and journal pause the world
+  const dt = (state.mode === 'book' || state.mode === 'journal' || state.mode === 'map' || state.mode === 'card') ? 0 : dtReal * juice.timeScale; // the book and journal pause the world
   time += dt;
 
   // ---- player movement
@@ -2472,4 +2506,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, wilds, tracer, book, wmap, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
+window.__game = { camera, cine, DOORS, startLanternNight: () => startLanternNight(), W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, wilds, tracer, book, wmap, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };

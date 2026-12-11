@@ -185,6 +185,7 @@ export function createWilds(ctx) {
     if (flags.emberRoad) reveal(!ctx.revealing?.());
     for (const a of areas) if (a.grow > 0 && a.grow < 1) { a.grow = Math.min(1, a.grow + dt * 0.5); ctx.redrawMask?.(); }
     hat.rotation.y = Math.sin(time * 0.3) * 0.1;
+    winMat.opacity = (quests.stage('missing') || 0) >= 10 ? 0.55 + Math.sin(time * 0.7) * 0.12 : 0; // only once the lanterns have pointed the way
     if (tier() >= 2) crow.visible = false; // later on, the field is empty
     // Old Moss breathes
     moss.scale.y = 1 + Math.sin(time * 0.8) * 0.03;
@@ -198,11 +199,25 @@ export function createWilds(ctx) {
     }
   }
   if (flags.emberRoad) reveal(true);
+  // ---- the edge of the marsh, past the chapel: where Act 2 begins
+  const marshAt = at(CH.x, CH.z + 24), marshFar = V(CH.x, gy(CH.x, CH.z + 24) + 2, CH.z + 60);
+  S('marsh', marshFar, 0);
+  // far off in the fog: windows, in rows, every one lit
+  const winMat = new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+  const wins = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.7), winMat, 60); const m4 = new THREE.Object3D();
+  for (let i = 0; i < 60; i++) {
+    const row = i % 4, col = Math.floor(i / 4);
+    m4.position.set(CH.x - 26 + col * 3.6 + (row % 2) * 1.2, marshFar.y - 1 + row * 1.4 + Math.sin(col * 1.7) * 0.6, CH.z + 64 + Math.sin(col * 0.9 + row) * 5);
+    m4.rotation.y = Math.PI; m4.updateMatrix(); wins.setMatrixAt(i, m4.matrix);
+  }
+  wins.frustumCulled = false; wins.userData.noCast = true; root.add(wins);
+  ctx.addTarget({ id: 'marshEdge', at: () => marshAt, r: 3.5, label: 'LOOK', when: () => quests.stage('missing') === 10,
+    run: () => ctx.talk?.('marshEdge', () => quests.setStage('missing', 20)) });
   partner.stones = partner.hut = partner.scarecrow = partner.bellrope = partner.chapelEnd = 'mote'; partner.moss = 'moss';
   const subject = (id) => subjects[id] || (id === 'moss' ? { p: mossAt, h: 1.4, yaw: 0 } : null);
   const places = [
     { x: SS.x, z: SS.z, label: 'Standing Stones' }, { x: SH.x, z: SH.z, label: "Shepherd's Hut" },
     { x: CH.x, z: CH.z, label: 'Drowned Chapel' }, { x: GR.x, z: GR.z, label: 'The Grotto' },
   ];
-  return { update, subject, scripts, partner, places, markers: { stones: () => sc, chapel: () => cc, grotto: () => mossAt } };
+  return { update, subject, scripts, partner, places, markers: { stones: () => sc, chapel: () => cc, grotto: () => mossAt, marsh: () => marshAt } };
 }

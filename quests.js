@@ -48,6 +48,13 @@ export const QUESTS = {
       100: { text: "The lanterns went up into the statue's open hand, and stayed there, as if they'd been told to." },
     },
   },
+  missing: {
+    title: 'The Missing People', main: true,
+    stages: {
+      10: { text: "The lanterns in the statue's hand are all turned the same way, very slightly, together: toward the marsh past the Drizzlemere. Go and see what they're looking at.", marker: 'marsh' },
+      20: { text: 'The fog at the edge of the marsh is as thick as wool, and it does not move for wind or for spells. Something on the other side has a lantern in every window. You will need a light that burns fog. (Act 2 is still being written.)', marker: 'marsh' },
+    },
+  },
   toll: {
     title: 'The Toll',
     stages: {
