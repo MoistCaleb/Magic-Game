@@ -1854,6 +1854,8 @@ function loadGame() {
   for (const id of Object.keys(flags.nudge || {})) setTimeout(() => nudge(id), 0);
   if (flags.lanternNight && !flags.quests?.missing) flags.quests.missing = 10; // saves from before Act 1 had an ending
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
+  // and everything found along the way that made him a bit bigger
+  player.maxHp += 10 * (!!flags.recipe + !!flags.stonesTouched); player.maxMp += 10 * ((flags.wicks || 0) + !!flags.chapelDone + !!flags.brambleRead);
   if (flags.lanternNight) village.hangLanterns();
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
   if (d.ws !== WS) { d.terrain = null; d.props = null; d.pos = [GEO.home.x, GEO.home.z + 3]; } // saved before the world was stretched: start at home, fresh ground

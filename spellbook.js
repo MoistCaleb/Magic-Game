@@ -41,6 +41,8 @@ export function createSpellBook(ctx) {
     font-size: 11px; font-weight: 900; letter-spacing: .18em; background: rgba(20,10,40,.5); border: 1px solid rgba(255,255,255,.2); }
   #book { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(6,3,13,.6); }
   #book.hidden { display: none; }
+  .btabs { display: flex; gap: 8px; margin-top: 8px; } .btabs span { font-size: 11px; letter-spacing: .2em; padding: 4px 10px; border-radius: 9px; background: rgba(255,255,255,.4); border: 1px solid #d8c6a0; color: #8a6a3a; cursor: pointer; }
+  @media (min-height: 700px) and (min-width: 900px) { .btabs { display: none; } }
   .bbox { width: min(100%, 860px); max-height: 100%; overflow: auto; padding: 14px 18px 18px; border-radius: 18px; background: linear-gradient(180deg, #f6ecd8, #e9dcc0); color: #3a2a1e;
     border: 3px solid #1a0f2e; box-shadow: 0 10px 40px rgba(0,0,0,.6); font-family: Georgia, 'Times New Roman', serif; }
   .bhead { font-weight: 900; letter-spacing: .3em; font-size: 15px; display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #c8b48e; padding-bottom: 8px; }
@@ -83,7 +85,10 @@ export function createSpellBook(ctx) {
   }
   function close() { book.classList.add('hidden'); if (state.mode === 'book') state.mode = prevMode || 'play'; }
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); open(); });
-  book.addEventListener('pointerdown', e => { if (e.target.closest('.bclose') || e.target === book) close(); });
+  book.addEventListener('pointerdown', e => {
+    if (e.target.closest('.bclose') || e.target === book) return close();
+    const go = e.target.closest('[data-go]'); if (go) book.querySelector(go.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); // on a phone the combos are a long way down
+  });
   addEventListener('keydown', e => { if ((e.code === 'KeyB' || (e.code === 'Escape' && state.mode === 'book')) && !e.repeat) book.classList.contains('hidden') ? open() : close(); });
 
   function render() {
@@ -96,6 +101,7 @@ export function createSpellBook(ctx) {
     }).join('');
     const rides = known.filter(k => RIDES[k] && !SPELLS[k].solo).map(k => `<li><b style="display:inline;color:${SPELLS[k].glow}">${SPELLS[k].label.split(' ').pop()}</b> first, ${RIDES[k]}</li>`).join('');
     book.innerHTML = `<div class="bbox"><div class="bhead">SPELL BOOK <span class="bsub">${known.length} of ${ORDER.length} remembered</span><span class="bclose">✕</span></div>
+      <div class="btabs"><span data-go=".bgrid">RUNES</span><span data-go=".bcombo">COMBOS ↓</span></div>
       <div class="bgrid">${cards}</div>
       <div class="bcombo">${rune(COMBO_PATH, '#ffb347', '0 0 100 100')}<div><h4>COMBOS</h4>
         <p>Draw one rune and carry straight on into a second one without lifting your finger. The second spell is cast, and the first rune's element rides on it, for extra damage. Any two different spells will combine, and the order matters.</p>

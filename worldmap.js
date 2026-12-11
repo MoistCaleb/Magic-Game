@@ -20,13 +20,15 @@ export function createWorldMap(ctx) {
   .mhead { font-weight: 900; letter-spacing: .3em; font-size: 14px; display: flex; align-items: center; gap: 12px; padding: 0 4px 6px; }
   .mhead span.where { font-size: 11px; letter-spacing: .12em; opacity: .7; font-weight: 400; font-style: italic; }
   .mclose { margin-left: auto; font-size: 20px; padding: 0 6px; cursor: pointer; }
-  #wmap canvas { position: static; inset: auto; display: block; width: min(980px, calc(100vw - 48px), calc((100vh - 84px) * 1.735)); height: auto; border-radius: 10px; border: 2px solid #c8b48e; background: #ddd0b4; }`;
+  .mview { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid #c8b48e; background: #ddd0b4; touch-action: none; }
+  #wmap canvas { position: static; inset: auto; display: block; width: min(980px, calc(100vw - 48px), calc((100vh - 84px) * 1.735)); height: auto; transform-origin: 0 0; }
+  .mzoom { display: flex; gap: 6px; } .mzoom span { width: 26px; height: 22px; line-height: 20px; text-align: center; border-radius: 7px; border: 1px solid #c8b48e; background: rgba(255,255,255,.45); cursor: pointer; font-weight: 900; }`;
   document.head.appendChild(css);
 
   const btn = document.createElement('div'); btn.id = 'mbtn'; btn.textContent = 'MAP';
   document.getElementById('hud').appendChild(btn);
   const wrap = document.createElement('div'); wrap.id = 'wmap'; wrap.className = 'hidden';
-  wrap.innerHTML = '<div class="mbox"><div class="mhead">MAP <span class="where"></span><span class="mclose">✕</span></div><canvas></canvas></div>';
+  wrap.innerHTML = '<div class="mbox"><div class="mhead">MAP <span class="where"></span><span class="mzoom" style="margin-left:auto"><span data-z="-1">−</span><span data-z="1">+</span></span><span class="mclose" style="margin-left:6px">✕</span></div><div class="mview"><canvas></canvas></div></div>';
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), whereEl = wrap.querySelector('.where');
   const W = 1180, H = 680; cv.width = W; cv.height = H;
@@ -120,7 +122,38 @@ export function createWorldMap(ctx) {
   }
   function close() { wrap.classList.add('hidden'); if (state.mode === 'map') state.mode = prevMode || 'play'; }
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); open(); });
-  wrap.addEventListener('pointerdown', e => { if (e.target.closest('.mclose') || e.target === wrap || e.target === cv) close(); });
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.closest('.mclose') || e.target === wrap) return close();
+    const zb = e.target.closest('[data-z]'); if (zb) { const r = view.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, zb.dataset.z > 0 ? 1.6 : 1 / 1.6); }
+  });
+  // zoom and pan: pinch or the wheel or the buttons to zoom, drag to look around, double-tap to dive in (or back out)
+  const view = wrap.querySelector('.mview');
+  let zm = 1, tx = 0, ty = 0;
+  function apply() {
+    const r = view.getBoundingClientRect();
+    tx = Math.min(0, Math.max(r.width - r.width * zm, tx)); ty = Math.min(0, Math.max(r.height - r.height * zm, ty));
+    cv.style.transform = zm === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${zm})`;
+  }
+  function zoomAt(px, py, k) {
+    const nz = Math.min(4, Math.max(1, zm * k)); k = nz / zm;
+    tx = px - (px - tx) * k; ty = py - (py - ty) * k; zm = nz; apply();
+  }
+  const pts = new Map(); let pinch = null, lastTap = 0;
+  const local = (e) => { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  view.addEventListener('pointerdown', e => {
+    view.setPointerCapture(e.pointerId); pts.set(e.pointerId, local(e));
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zm }; }
+    if (pts.size === 1) { const now = performance.now(); if (now - lastTap < 300) { const p = local(e); zoomAt(p.x, p.y, zm > 1.5 ? 1 / zm : 2.5 / zm); } lastTap = now; }
+  });
+  view.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const p = local(e), was = pts.get(e.pointerId); pts.set(e.pointerId, p);
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.z * d / pinch.d / zm); }
+    else if (pts.size === 1) { tx += p.x - was.x; ty += p.y - was.y; apply(); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+  view.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); zoomAt(p.x, p.y, e.deltaY < 0 ? 1.25 : 1 / 1.25); }, { passive: false });
   addEventListener('keydown', e => { if ((e.code === 'KeyM' || (e.code === 'Escape' && state.mode === 'map')) && !e.repeat) wrap.classList.contains('hidden') ? open() : close(); });
   const api = { open, close, places: [] };
   return api;
