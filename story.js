@@ -220,12 +220,14 @@ export function createVillage(ctx) {
     pond: new THREE.Vector3(POND.x, POND.y, POND.z), school: new THREE.Vector3(SCHOOL.x, groundAt(SCHOOL.x, SCHOOL.z), SCHOOL.z) });
   const motePt = new THREE.Vector3();
   const sceneCam = createSceneCam((id) => {
-    if (id === 'mote') return { p: motePt.set(player.pos.x, groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
+    if (id === 'mote') return { p: motePt.set(player.pos.x, state.indoor ? 0 : groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
     if (id === 'whiskers' || id === 'cat') return { p: cat.pos, h: HEAD.whiskers, yaw: cat.group.rotation.y };
     if (npcs[id]) return { p: npcs[id].pos, h: HEAD[id] || 1.5, yaw: npcs[id].v.group.rotation.y };
-    const pl = PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
+    const pl = !state.indoor && PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
+    const tg = targets.find(t => t.id === id); if (tg) return { p: tg.at(), h: 1.2, yaw: 0 };
     return null;
-  }, groundAt, (pt) => { // inside a cottage, the statue, a lamp post, or somebody
+  }, (x, z) => (state.indoor ? 0 : groundAt(x, z)), (pt) => {
+    if (state.indoor) return ctx.interiors.blocked(ctx.interiors.rooms[state.indoor], pt); // inside a cottage, the statue, a lamp post, or somebody
     for (const id in npcs) { const q = npcs[id].pos; if ((pt.x - q.x) ** 2 + (pt.z - q.z) ** 2 < 0.8 && pt.y < q.y + (HEAD[id] || 1.5) + 0.5) return true; }
     if (pt.y > groundAt(pt.x, pt.z) + 5.5) return false;
     for (const c of colliders) {
@@ -384,14 +386,55 @@ export function createVillage(ctx) {
       [L('n', 'The door is still locked.'), L('n', 'Something on the other side shifts its weight.', { slow: true })],
       [L('n', 'Locked.')],
     ]),
-    mote: () => [
-      L('n', 'Home. It smells of ink and dried lavender.', {
+    // ---- inside the houses. Every one is far too big for itself.
+    enter_mote: () => [
+      L('n', 'Home. It smells of ink and dried lavender.', { cam: 'follow mote' }),
+      L('n', 'The hall goes back a long way.', { cam: 'look mote_farDoor slow' }),
+      L('n', 'A long, long way.', { cam: 'look mote_farDoor push slow' }),
+      L('mote', 'It always has!', { cam: 'close mote' }),
+      L('mote', '[pause]...Hasn\'t it?'),
+    ],
+    enter_maple: () => [
+      L('n', "Maple's cottage. From the lane it's about the size of a garden shed.", { cam: 'follow mote' }),
+      L('n', 'In here it has a hallway.', { cam: 'look maple_stairs slow' }),
+      L('n', 'And stairs.', { cam: 'look maple_stairs push slow' }),
+      L('mote', 'Cosy!', { cam: 'close mote' }),
+    ],
+    enter_bakery: () => [
+      L('n', 'It smells of warm bread, and of something underneath the bread.', { cam: 'follow mote' }),
+      L('n', 'The shelves go back further than the street does.', { cam: 'look bakery_oven slow' }),
+      L('n', '{tk} {tk} {tk}', { cam: 'look bakery_oven push slow' }),
+      L('mote', 'Hettie must do a lot of business.', { cam: 'close mote' }),
+    ],
+    mote_bed: () => [
+      L('n', 'Your bed. The quilt is folded exactly the way you like it.', {
         choices: [
-          { text: 'Rest a while', next: [L('n', 'You rest by the window. Whiskers watches you the whole time.', { act: () => { ctx.heal(); ctx.saveGame(); } }), L('n', 'It does not blink.')] },
-          { text: 'Leave', next: null },
+          { text: 'Rest a while', next: [L('n', 'You rest. Whiskers watches you the whole time.', { act: () => { ctx.heal(); ctx.saveGame(); } }), L('n', 'It does not blink.')] },
+          { text: 'Leave it', next: null },
         ],
       }),
     ],
+    mote_desk: () => pick('desk', [
+      [L('n', 'Your desk. Ink, a quill, and a stack of paper.'), L('n', 'Every sheet has the same thing on it, in your handwriting:'), L('n', "don't forget", { slow: true, cam: 'look mote_desk push' }), L('mote', "Don't forget what?")],
+      [L('n', "don't forget", { slow: true }), L('n', "don't forget"), L('n', "don't forget")],
+    ]),
+    mote_catbed: () => [L('n', "Whiskers' cushion."), L('n', 'The dent in it is the shape of something much longer than a cat.', { cam: 'look mote_catbed push' })],
+    mote_farDoor: () => pick('farDoor', [
+      [L('n', "It's your front door."), L('n', 'From the inside.', { cam: 'look mote_farDoor push' }), L('n', 'Again.'), L('mote', 'Huh.'), L('n', "It's locked. You don't have a key. You've never needed one.")],
+      [L('n', 'Locked.'), L('n', 'Something on the other side knocks back, very politely, twice.', { slow: true }), L('n', '{tk} {tk}')],
+      [L('n', 'Locked.')],
+    ]),
+    maple_table: () => [L('n', 'Two cups of tea.', { cam: 'look maple_table' }), L('n', 'One of them is still warm.', { cam: 'look maple_table push' })],
+    maple_portraits: () => [L('n', "Portraits of Maple's family, all down the hall."), L('n', "None of them have faces. Somebody has painted them over, very neatly, in skin colour.", { cam: 'look maple_portraits push' })],
+    maple_stairs: () => pick('stairs', [
+      [L('n', 'Stairs.'), L('n', "Maple's cottage doesn't have an upstairs.", { cam: 'look maple_stairs push' }), L('n', 'You can hear someone walking around up there.', { slow: true })],
+      [L('n', 'The footsteps upstairs stop when you put your foot on the first step.'), L('n', 'They start again when you take it off.')],
+    ]),
+    bakery_counter: () => [L('n', 'A sign on the counter: BACK IN A MO. -H'), L('n', 'The till is full of buttons. Not coins. Buttons.')],
+    bakery_oven: () => pick('oven', [
+      [L('n', 'The oven is enormous. You could walk into it.', { cam: 'look bakery_oven' }), L('n', "It's ticking.", { cam: 'look bakery_oven push' }), L('n', '{tk} {tk} {tk} {tk}')],
+      [L('n', 'Something in the oven is rising.'), L('n', 'It has been rising for a long time.')],
+    ]),
   };
 
   // things you can talk to: [id, getPosition, range, label]
@@ -408,17 +451,26 @@ export function createVillage(ctx) {
     { id: 'board', at: () => PLACES().board, r: 2.4, label: 'READ' },
     { id: 'well', at: () => PLACES().well, r: 2.2, label: 'LOOK' },
     { id: 'statue', at: () => statuePos, r: 3.6 },
-    { id: 'mote', at: (() => { const p = doorSpot(houses.mote, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
+    { id: 'mote', door: 'mote', at: (() => { const p = doorSpot(houses.mote, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
+    { id: 'mapleDoor', door: 'maple', at: (() => { const p = doorSpot(houses.maple, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
+    { id: 'bakeryDoor', door: 'bakery', at: (() => { const p = doorSpot(houses.bakery, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
     { id: 'empty', at: (() => { const p = doorSpot(houses.empty, 0.6); return () => p; })(), r: 1.8, label: 'KNOCK' },
   ];
+
+  for (const [rid, R] of Object.entries(ctx.interiors.rooms)) for (const [name, p] of Object.entries(R.spots)) targets.push({ id: `${rid}_${name}`, room: rid, at: () => p, r: 2.2, label: name === 'bed' ? 'REST' : 'LOOK' });
+  // where you come out of a house: just outside its door, facing away from it
+  const doorOut = (id) => { const h = houses[id], p = doorSpot(h, 1.7); return { x: p.x, z: p.z, yaw: h.rot }; };
+  // the first time in each house, a few words about how big it is
+  const onEnter = (id) => { const seen = flags.seenRoom || (flags.seenRoom = {}); if (!seen[id] && SCRIPTS[`enter_${id}`]) { seen[id] = true; talk(`enter_${id}`); } };
+  const act = (t) => (t.door ? ctx.enterRoom(t.door) : talk(t.id));
 
   // ---- talk button
   const btn = document.createElement('div');
   btn.id = 'talk'; btn.className = 'hidden';
   document.getElementById('hud').appendChild(btn);
   let near = null;
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (near) talk(near.id); });
-  addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && near && state.mode === 'play' && !dlg.active) talk(near.id); });
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (near) act(near); });
+  addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && near && state.mode === 'play' && !dlg.active) act(near); });
 
   let speakerId = null;
   function talk(id, after) {
@@ -436,7 +488,7 @@ export function createVillage(ctx) {
       // the shot: the line's own direction, else frame whoever's speaking with Mote
       if (line.cam) shot = line.cam;
       else if (line.who !== 'mote' && line.who !== 'n' && (npcs[line.who] || line.who === 'whiskers')) shot = !shot || shot.startsWith('two') ? `two ${line.who} mote` : `close ${line.who}`;
-      else if (!shot) shot = npcs[partner] || partner === 'whiskers' ? `two ${partner} mote` : PLACES()[partner] ? `look ${partner}` : 'close mote';
+      else if (!shot) shot = npcs[partner] || partner === 'whiskers' ? `two ${partner} mote` : (!state.indoor && PLACES()[partner]) || targets.some(t => t.id === partner && t.room) ? `look ${partner}` : 'close mote';
       sceneCam.set(shot);
     });
   }
@@ -451,6 +503,7 @@ export function createVillage(ctx) {
   // ---- per-frame
   let smokeT = 0;
   function update(dt, time) {
+    if (state.indoor) return updateIndoor(dt);
     // Whiskers: trot after Mote, a little behind and to the left
     const f = player.facing, bx = Math.sin(f), bz = Math.cos(f);
     let tx = player.pos.x - bx * 1.6 - bz * 1.3, tz = player.pos.z - bz * 1.6 + bx * 1.3;
@@ -514,29 +567,37 @@ export function createVillage(ctx) {
       if (state.mode === 'play' && Math.hypot(player.pos.x - marble.pos.x, player.pos.z - marble.pos.z) < 1.6) { Q.give('marble'); Q.setStage('marble', 20); }
     }
 
-    // nearest thing to talk to
+    pickNear();
+    // Mote turns to whoever he's talking to
+    if (dlg.active && speakerId) { const sp2 = speakerPos(speakerId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
+    dlg.update(dt);
+  }
+  function updateIndoor(dt) {
+    pickNear();
+    if (dlg.active && speakerId) { const sp2 = speakerPos(speakerId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
+    dlg.update(dt);
+  }
+  // nearest thing to talk to, in whichever place Mote is
+  function pickNear() {
     near = null;
     if (state.mode === 'play' && !player.dead) {
       let best = 1e9;
       for (const t of targets) {
+        if ((t.room || null) !== (state.indoor || null)) continue;
         const p = t.at(), dd = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
         if (dd < t.r && dd < best) { best = dd; near = t; }
       }
     }
     if (near) {
-      const p = near.at(), s = ctx.toScreen(p.x, groundAt(p.x, p.z) + (near.id === 'statue' ? 4 : near.id === 'whiskers' ? 1.6 : 2.6), p.z);
+      const p = near.at(), s = ctx.toScreen(p.x, (state.indoor ? 0 : groundAt(p.x, p.z)) + (near.id === 'statue' ? 4 : near.id === 'whiskers' ? 1.6 : 2.6), p.z);
       btn.textContent = near.label || 'TALK';
       btn.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       btn.classList.remove('hidden');
     } else btn.classList.add('hidden');
-
-    // Mote turns to whoever he's talking to
-    if (dlg.active && speakerId) { const sp2 = speakerPos(speakerId); if (sp2 !== player.pos) player.facing = Math.atan2(sp2.x - player.pos.x, sp2.z - player.pos.z); }
-    dlg.update(dt);
   }
 
   return {
-    update, colliders, cat, npcs, talk, sceneCam, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, npcs, talk, sceneCam, doorOut, onEnter, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     collide: (pos, r) => collideBoxes(colliders, pos, r),
     get near() { return near; },
   };

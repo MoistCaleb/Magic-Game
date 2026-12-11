@@ -10,6 +10,7 @@ import { createVillage } from './story.js';
 import { createQuests } from './quests.js';
 import { makeCreature, SPECIES, ROSTER } from './creatures.js';
 import { makeKit } from './characters.js';
+import { createInteriors } from './interiors.js';
 
 // =====================================================================
 //  CONFIG
@@ -45,7 +46,8 @@ scene.fog = new THREE.FogExp2(0x3a3062, 0.013);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera); // points at a house's room while Mote is indoors
+composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 0.82);
 // On touch devices run bloom from a quarter-res source: it's a blur anyway, and its
 // mip chain is the most expensive part of the frame on mobile GPUs.
@@ -1309,6 +1311,11 @@ function finishStroke(cancelled) {
   if (cancelled || pts.length < 2) return;
   const res = recognize(pts);
   if (!res) return; // tap
+  if (state.indoor) { // not in somebody's house
+    fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
+    showCastName('not indoors!', '#9a8fbf', '#3a2e5a'); sfx('fizzle');
+    return;
+  }
   if (res.name === 'fizzle') {
     fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
     showCastName('fizzle…', '#9a8fbf', '#3a2e5a'); sfx('fizzle');
@@ -1448,16 +1455,46 @@ const quests = createQuests({
   onLevel: () => { player.maxHp += LEVEL_HP; player.maxMp += LEVEL_MP; player.hp = player.maxHp; player.mp = player.maxMp; },
 });
 // ---- Brambleford: cottages, villagers, Whiskers, dialogue
+const interiors = createInteriors(EK); // built before the village, which puts things to talk to in them
 const village = createVillage({
   scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard, quests,
   toScreen: (x, y, z) => { const v = tmpV.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
-  stopInput, audio,
+  stopInput, audio, interiors, enterRoom,
   heal: () => {
     player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
     P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
   },
   saveGame: () => saveGame(),
 });
+// ---- house interiors: through the door and into a room that's far too big for the house
+const inCam = { x: 0, z: 0, snap: true };
+const fadeEl = document.createElement('div');
+fadeEl.style.cssText = 'position:fixed;inset:0;background:#07050e;opacity:0;pointer-events:none;transition:opacity .28s;z-index:40';
+document.body.appendChild(fadeEl);
+function fadeThrough(mid, after) {
+  stopInput(); state.mode = 'fade'; fadeEl.style.opacity = '1';
+  setTimeout(() => { mid(); fadeEl.style.opacity = '0'; setTimeout(() => { state.mode = 'play'; if (after) after(); }, 300); }, 320);
+}
+function enterRoom(id) {
+  const room = interiors.rooms[id]; if (!room || state.indoor || state.mode !== 'play') return;
+  sfx('hit');
+  fadeThrough(() => {
+    state.outside = village.doorOut(id);
+    for (const e of enemies) despawn(e);
+    for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
+    state.indoor = id; room.scene.add(wizard); renderPass.scene = room.scene;
+    player.pos.copy(room.spawn); player.vel.set(0, 0, 0); player.facing = Math.PI; wizard.rotation.y = Math.PI;
+    inCam.snap = true;
+  }, () => village.onEnter(id));
+}
+function exitRoom() {
+  if (!state.indoor || state.mode !== 'play') return;
+  fadeThrough(() => {
+    const o = state.outside; state.indoor = null; scene.add(wizard); renderPass.scene = scene;
+    player.pos.set(o.x, groundAt(o.x, o.z), o.z); player.vel.set(0, 0, 0); player.facing = o.yaw; wizard.rotation.y = o.yaw;
+    camTarget.set(o.x, player.pos.y, o.z); state.spawnT = 3;
+  });
+}
 // The world's corruption tier. Story beats raise it; the village and new creatures follow.
 const FOG0 = new THREE.Color(0x3a3062), BG0 = new THREE.Color(0x2b2452), FOG_BUG = new THREE.Color(0x263a2e), BG_BUG = new THREE.Color(0x1c2a22);
 function applyCorruptionLook() {
@@ -1521,7 +1558,7 @@ function saveGame() {
   if (state.mode === 'title' || player.dead) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 1, pos: [player.pos.x, player.pos.z], hp: player.hp, ult: player.ult, kills: state.kills, flags,
+      v: 1, pos: state.indoor ? [state.outside.x, state.outside.z] : [player.pos.x, player.pos.z], hp: player.hp, ult: player.ult, kills: state.kills, flags,
       terrain: world.serialize(), props: props.serialize(),
     }));
   } catch (err) { /* storage full or unavailable: keep playing */ }
@@ -1615,15 +1652,20 @@ function update(dtReal) {
     player.vel.z += (mz * speed - player.vel.z) * Math.min(1, dt * 12);
     const ox = player.pos.x, oz = player.pos.z;
     player.pos.addScaledVector(player.vel, dt);
-    // the mist: forgotten land can't be walked on (slide along the shore)
-    if (world.knownAt(player.pos.x, player.pos.z) < 0.6) {
-      if (world.knownAt(player.pos.x, oz) >= 0.6) player.pos.z = oz;
-      else if (world.knownAt(ox, player.pos.z) >= 0.6) player.pos.x = ox;
-      else { player.pos.x = ox; player.pos.z = oz; }
+    if (state.indoor) { // inside a house: walls and furniture; out through the front door
+      if (interiors.collide(interiors.rooms[state.indoor], player.pos, 0.45)) exitRoom();
+      player.pos.y = 0;
+    } else {
+      // the mist: forgotten land can't be walked on (slide along the shore)
+      if (world.knownAt(player.pos.x, player.pos.z) < 0.6) {
+        if (world.knownAt(player.pos.x, oz) >= 0.6) player.pos.z = oz;
+        else if (world.knownAt(ox, player.pos.z) >= 0.6) player.pos.x = ox;
+        else { player.pos.x = ox; player.pos.z = oz; }
+      }
+      props.collide(player.pos, 0.45);
+      village.collide(player.pos, 0.45);
+      player.pos.y = groundAt(player.pos.x, player.pos.z);
     }
-    props.collide(player.pos, 0.45);
-    village.collide(player.pos, 0.45);
-    player.pos.y = groundAt(player.pos.x, player.pos.z);
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
     state.calmT = enemies.some(e => !e.dead && e.aggro) ? 0 : state.calmT + dt;
@@ -1689,7 +1731,7 @@ function update(dtReal) {
   if (Math.random() < 0.5 && !player.dead) { const t = tipWorld(); P.spawn(t.x + (Math.random() - .5) * .4, t.y, t.z + (Math.random() - .5) * .4, 0, 0.8, 0, 0.8, 1.4, 4, 0.2, 0.6, { drag: 1 }); }
 
   // ---- world: regions, roaming monsters, the memory shard
-  if (state.mode === 'play' || state.mode === 'cutscene') {
+  if ((state.mode === 'play' || state.mode === 'cutscene') && !state.indoor) {
     const reg = regionAt(player.pos.x, player.pos.z);
     if (reg !== state.region) {
       const R = REGIONS[reg]; state.region = reg; state.threat = R.threat;
@@ -1845,7 +1887,7 @@ function update(dtReal) {
     else l.intensity = 0;
   }
   hemi.intensity += (1.0 - hemi.intensity) * Math.min(1, dt * 6);
-  world.update(dt, time, camTarget.x, camTarget.z); // stream terrain around what the camera looks at
+  if (!state.indoor) world.update(dt, time, camTarget.x, camTarget.z); // stream terrain around what the camera looks at
   stars.position.set(camera.position.x, 0, camera.position.z);
   mistSea.position.x = camera.position.x; mistSea.position.z = camera.position.z;
   // ambient life: fireflies in the meadows, embers in Ember Hollow
@@ -1933,6 +1975,12 @@ function update(dtReal) {
   // a low camera looks up a little, so you see the horizon and the sky
   const ahead = 1.5 + (0.85 - cine.elev) * 4;
   gLook.set(camTarget.x - syw * ahead, camTarget.y + 0.5 + lift + Math.max(0, 0.85 - cine.elev) * 3.2, camTarget.z - cyw * ahead);
+  if (state.indoor) { // Pokémon-style: steep, from the front, following down the room
+    const R = interiors.rooms[state.indoor], k = inCam.snap ? 1 : Math.min(1, dtReal * 4); inCam.snap = false;
+    inCam.x += (player.pos.x * 0.55 - inCam.x) * k; inCam.z += (Math.min(player.pos.z - 0.6, R.D / 2 - 3.2) - inCam.z) * k;
+    camera.position.set(inCam.x, 12.5, inCam.z + 5.6); gLook.set(inCam.x, 0, inCam.z - 2.6);
+    cine.roll = 0;
+  }
   if (village.sceneCam.update(dtReal, camera.position, gLook)) {
     camera.position.copy(village.sceneCam.pos); camera.lookAt(village.sceneCam.look);
     // a lens right up against Mote would be all hat: hide him for that shot
