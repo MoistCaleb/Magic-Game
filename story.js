@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GEO } from './world.js';
+import { GEO, WS } from './world.js';
 import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic, makeStatue } from './characters.js';
 import { createDialogue, renderPortrait } from './dialogue.js';
 import { createSceneCam } from './scenecam.js';
@@ -130,7 +130,7 @@ export function createVillage(ctx) {
 
   // ---- lost things out in the world (each shows while its quest wants it)
   const spot = (x, z) => new THREE.Vector3(x, groundAt(x, z), z);
-  const LOSTSPOTS = { sunpetal: spot(193, -6), page7: spot(46, -40), verse0: spot(266, 30), verse1: spot(404, 27), verse2: spot(514, 40) };
+  const LOSTSPOTS = { sunpetal: spot(193 * WS, -6 * WS), page7: spot(46 * WS, -40 * WS), verse0: spot(266 * WS, 30 * WS), verse1: spot(404 * WS, 27 * WS), verse2: spot(GEO.ember.x + 14, GEO.ember.z + 12) };
   const paperMat = K.toon(0xfff4dc, 0.3).clone(); paperMat.side = THREE.DoubleSide;
   function makeFlower() {
     const g = new THREE.Group();

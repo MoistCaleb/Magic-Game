@@ -19,10 +19,10 @@ export const CHUNK = 48;         // metres per chunk side
 const SEG = 64;                  // grid cells per chunk side (0.75 m cells)
 const N = SEG + 1;
 const CELL = CHUNK / SEG;
-export const WORLD_HALF = 600;   // the world spans -600..600 on x and z
+export const WORLD_HALF = 960;   // the world spans -960..960 on x and z
 const MIN_H = -24, MAX_H = 30;
 const LOAD_R = 78;               // chunks within this distance of the player get a mesh
-const MASK_RES = 512, MASK_HALF = 608; // known-land mask covers -608..608 m
+const MASK_RES = 768, MASK_HALF = 968; // known-land mask covers -968..968 m
 
 // ---------------------------------------------------------------------------
 // Noise
@@ -69,6 +69,18 @@ export const GEO = {
   quarry: { x: 62, z: 58, r: 10 },
   bramble: { x: -92, z: 38, r: 7 },
 };
+// The world beyond the village is laid out at 1x above and stretched out from Brambleford by WS,
+// so there's more country between places. The village itself keeps its size; places beside the
+// road (the inn, the toll bridge) keep their distance from it.
+export const WS = 1.6;
+{
+  const road0 = GEO.road.map(p => [...p]);
+  const nearest = (x, z) => road0.reduce((b, p) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? p : b);
+  GEO.crater.r *= WS; GEO.moorEnd *= WS;
+  GEO.road = GEO.road.map((p, i) => i === 0 ? p : [p[0] * WS, p[1] * WS]);
+  for (const k of ['ember', 'windmill', 'quarry', 'bramble']) { GEO[k].x *= WS; GEO[k].z *= WS; }
+  for (const k of ['inn', 'toll']) { const n = nearest(GEO[k].x, GEO[k].z); GEO[k].x = n[0] * WS + (GEO[k].x - n[0]); GEO[k].z = n[1] * WS + (GEO[k].z - n[1]); }
+}
 // flat pads the village sits on (also protected from spell damage)
 export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 })),
   ...Object.values(GEO.spots), GEO.inn, GEO.windmill, GEO.bramble, { x: GEO.quarry.x, z: GEO.quarry.z, r: GEO.quarry.r, sink: { r: 9, depth: 2.2 } }, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
@@ -304,6 +316,7 @@ export class World {
     this.maskTex = new THREE.DataTexture(this.maskBytes, MASK_RES, MASK_RES, THREE.RedFormat);
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.LinearFilter; this.maskTex.needsUpdate = true;
     const mc = document.createElement('canvas'); mc.width = mc.height = MASK_RES;
+    this.maskCanvas = mc; this.maskHalf = MASK_HALF;
     this.maskCtx = mc.getContext('2d', { willReadFrequently: true });
     this.areas = [];             // { x, z, r, grow }  remembered circles (grow 0..1)
     this.roads = [];             // { pts, width, progress } remembered stretches of road (progress in metres)

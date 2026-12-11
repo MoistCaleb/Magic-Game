@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { recognizeStroke as recognize } from './recognizer.js';
-import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
+import { World, GEO, WS, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
 import { createQuests } from './quests.js';
@@ -17,6 +17,7 @@ import { createOldRoad } from './oldroad.js';
 import { createTrace } from './trace.js';
 import { createSidePlaces } from './sideplaces.js';
 import { createSpellBook } from './spellbook.js';
+import { createWorldMap } from './worldmap.js';
 
 // =====================================================================
 //  CONFIG
@@ -1645,6 +1646,7 @@ const road = createOldRoad({
 // ---- around the crater and at home: the garden, lanterns, lessons, fishing, shops, the windmill, the quarry, Bramblewood
 const tracer = createTrace({ state, stopInput, sfx });
 const book = createSpellBook({ SPELLS, knows, state, stopInput });
+const wmap = createWorldMap({ world, player, state, flags, quests, stopInput, roadProgress: () => oldRoad.progress, roadPoint, regionName: () => REGIONS[regionAt(player.pos.x, player.pos.z)]?.name });
 const side = createSidePlaces({
   scene, K: EK, groundAt, player, state, flags, quests, P, GEO, L: village.L, colliders: village.colliders, addTarget: village.addTarget,
   talk: (id, after) => village.talk(id, after), trace: tracer.trace, heal: healPlayer, saveGame: () => saveGame(), sfx, wizard,
@@ -1779,7 +1781,7 @@ function saveGame() {
   if (state.mode === 'title' || player.dead) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 1, pos: state.indoor ? [state.outside.x, state.outside.z] : [player.pos.x, player.pos.z], hp: player.hp, ult: player.ult, kills: state.kills, flags,
+      v: 1, ws: WS, pos: state.indoor ? [state.outside.x, state.outside.z] : [player.pos.x, player.pos.z], hp: player.hp, ult: player.ult, kills: state.kills, flags,
       terrain: world.serialize(), props: props.serialize(),
     }));
   } catch (err) { /* storage full or unavailable: keep playing */ }
@@ -1795,6 +1797,7 @@ function loadGame() {
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
   if (flags.lanternNight) village.hangLanterns();
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
+  if (d.ws !== WS) { d.terrain = null; d.props = null; d.pos = [GEO.home.x, GEO.home.z + 3]; } // saved before the world was stretched: start at home, fresh ground
   world.restore(d.terrain); props.restore(d.props);
   player.pos.set(d.pos[0], 0, d.pos[1]); player.pos.y = groundAt(player.pos.x, player.pos.z);
   player.hp = Math.max(30, d.hp | 0); player.ult = d.ult || 0; state.kills = d.kills || 0;
@@ -1867,7 +1870,7 @@ function update(dtReal) {
   if (juice.slowmo > 0) { juice.slowmo -= dtReal; ts = Math.min(ts, 0.35); }
   juice.timeScale += (ts - juice.timeScale) * Math.min(1, dtReal * 20);
   if (ts < 0.1) juice.timeScale = ts;
-  const dt = (state.mode === 'book' || state.mode === 'journal') ? 0 : dtReal * juice.timeScale; // the book and journal pause the world
+  const dt = (state.mode === 'book' || state.mode === 'journal' || state.mode === 'map') ? 0 : dtReal * juice.timeScale; // the book and journal pause the world
   time += dt;
 
   // ---- player movement
@@ -2437,4 +2440,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, book, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, book, wmap, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GEO } from './world.js';
 
 // Ember Hollow's story: the ruins of Tamsin's workshop on an island in a moat of
 // lava that never cooled. Mote's hand remembers the circle that cools it (Nova).
@@ -17,7 +18,7 @@ const ball = new THREE.SphereGeometry(1, 16, 12);
 
 export function createEmber(ctx) {
   const { scene, K, groundAt, player, state, flags, quests, P, PAL } = ctx;
-  const C = V(508, 0, 40); C.y = groundAt(C.x, C.z); // the island
+  const C = V(GEO.ember.x + 8, 0, GEO.ember.z + 12); C.y = groundAt(C.x, C.z); // the island
   const IN = 7.5, OUT = 11, N = 20; // the moat, in N pieces that cool one at a time
   const root = new THREE.Group(); scene.add(root);
   const colliders = ctx.colliders;
