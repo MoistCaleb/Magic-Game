@@ -13,7 +13,20 @@ const skillNeed = (lv) => Math.round(160 * Math.pow(lv, 1.4)); // damage dealt t
 export const ITEMS = {
   marble: { name: "Bun's Lucky Marble", text: 'A glass marble with a swirl of blue in it. Bun says it is lucky. It is a bit sticky.' },
   shell: { name: 'Shiny Shell', text: 'An iridescent wing-case, green-gold, the size of your palm. Bun found it "in Whiskers\' bed".' },
+  sunpetal: { name: 'Sunpetal', text: 'A small gold flower from the Windmoor. It smells like the first warm morning of the year, and it is warm to hold.' },
+  page7: { name: 'Page 7', text: 'A page of the town register, a bit damp. A column of surnames. The last line has been rubbed out so hard the paper has gone thin.' },
+  medal: { name: 'Municipal Medal', text: 'A tin medal that says FOR SERVICES. Mayor Pudding pinned it on you with enormous ceremony and only slightly into your skin.' },
+  glasses: { name: "Ida's Spectacles", text: 'Wire reading spectacles. There is a folded piece of paper tucked into the case.' },
+  goldstar: { name: 'Gold Star', text: "A paper gold star from Ida's desk. She gave it to you very seriously and then looked as if she might cry." },
+  rod: { name: 'Old Fishing Rod', text: 'A fishing rod that stood out in the millpond for years. Carved into the handle, small: A.' },
+  fenstone: { name: 'Skimming Stone', text: "A flat grey stone. fen says it skips eleven times. it has never been thrown." },
+  verse: { name: 'Song Scraps', text: 'Scraps of paper with bits of a lullaby on them, in a hand you almost recognise.' },
+  letter: { name: 'Sealed Letter', text: 'Pushed under the empty cottage\'s door from the inside. Addressed: "for whoever drinks the second cup". You haven\'t opened it. Not yet.' },
+  ledger: { name: 'Ledger Page', text: 'Torn from a lamplighter\'s ledger. Forty-one lines, one for each Lantern Night. Every line says the same thing: he came back.' },
 };
+// the lost things on the board; four found and the village is ready for Lantern Night
+export const LOST = ['pinch', 'register', 'glasses', 'rod', 'sister', 'verses'];
+export const lostFound = (flags) => LOST.filter(id => (flags.quests?.[id] || 0) >= 100).length;
 
 // ctx.markers: { id: () => {x, z} } world positions the quests point at
 export const QUESTS = {
@@ -22,7 +35,71 @@ export const QUESTS = {
     stages: {
       10: { text: 'Whiskers spotted something sparkly past the square, to the northwest. Go and look.', marker: 'shard' },
       20: { text: 'Touching the shard brought an old road back out of the mist. Follow it east.', marker: 'emberGate' },
-      30: { text: 'The road led to Ember Hollow, a scorched bowl that still glows. Explore it. (The story continues in a future update.)', marker: 'ember' },
+      30: { text: 'The road led to Ember Hollow, a scorched bowl that still glows. Explore it, then head home: Lantern Night is coming.', marker: 'ember' },
+      100: { text: 'The road led to Ember Hollow, a scorched bowl that still glows. Something there is waiting. (The story continues in a future update.)' },
+    },
+  },
+  lantern: {
+    title: 'Lantern Night', main: true,
+    stages: {
+      10: { text: (f) => `Lantern Night is coming, and Mayor Pudding wants help getting ready. Help the village find what it has lost: the Lost & Found board is in the square. (${lostFound(f)}/4 found)${(f.quests?.glimmer || 0) < 30 ? ' And see where the old road goes.' : ''}`, marker: 'board' },
+      20: { text: 'Everything is ready. Find Mayor Pudding by the square.', marker: 'pudding' },
+      100: { text: "The lanterns went up into the statue's open hand, and stayed there, as if they'd been told to." },
+    },
+  },
+  pinch: {
+    title: 'A Pinch of Something',
+    stages: {
+      10: { text: "Hettie's recipe card says \"a pinch of\" and then a smudge. Her gran's sunpetals used to grow out on the moor past the crater rim, along the old road.", marker: 'sunpetal' },
+      20: { text: 'You found a sunpetal on the Windmoor. Take it to Hettie.', marker: 'hettie' },
+      100: { text: "Hettie's buns have their missing pinch back. Everyone says they've never tasted better." },
+    },
+  },
+  register: {
+    title: 'Page Seven',
+    stages: {
+      10: { text: 'Page 7 of the town register blew out of the Mayor\'s window. The wind took it northeast across the crater.', marker: 'page7' },
+      20: { text: 'You found page 7, caught in a bush. Take it back to Mayor Pudding.', marker: 'pudding' },
+      100: { text: 'Page 7 is back in the register. The Mayor read it aloud, all but the last line.' },
+    },
+  },
+  glasses: {
+    title: "Ida's Spectacles",
+    stages: {
+      10: { text: 'Ida has lost her reading spectacles. Shiny things go missing round here. Whiskers likes shiny things.', marker: 'home' },
+      20: { text: "The spectacles were under Whiskers' cushion. Take them back to Ida at the schoolhouse.", marker: 'ida' },
+      100: { text: 'Ida has her spectacles back, and the old homework folded inside them.' },
+    },
+  },
+  rod: {
+    title: 'Out on the Water',
+    stages: {
+      10: { text: "Somebody's rod has stood in the middle of the millpond for years. fen won't go on the water. Perhaps the water could be made to hold still. (Frost Nova, by the pond?)", marker: 'pond' },
+      20: { text: 'You fetched the rod off the ice. Take it to fen.', marker: 'fen' },
+      100: { text: 'fen has the rod. She held it for a long time.' },
+    },
+  },
+  sister: {
+    title: 'Our Sister',
+    stages: {
+      10: { text: (f) => `Clover and Pea have lost their sister. They say she likes the well, the schoolhouse and the empty cottage. (${Object.keys(f.sister || {}).length}/3 looked)`, marker: 'sister' },
+      20: { text: "You looked everywhere they said. Tell Clover and Pea.", marker: 'twins' },
+      100: { text: 'There were never three. Everyone says so.' },
+    },
+  },
+  verses: {
+    title: 'The Middle of a Song',
+    stages: {
+      10: { text: (f) => `Bun's song has a bit missing. Somebody wrote it down once, and the scraps blew away along the old road. (${(f.verses || []).length}/3 found)`, marker: 'verse' },
+      20: { text: 'You have all three scraps. Take them to Bun.', marker: 'bun' },
+      100: { text: "Bun has the verses. There's still a bit missing. There's always a bit missing." },
+    },
+  },
+  cup: {
+    title: 'The Second Cup',
+    stages: {
+      10: { text: "Maple pours two cups every morning and doesn't know who the second is for. Nobody's lived in the empty cottage for as long as anyone can remember.", marker: 'empty' },
+      20: { text: 'A letter was pushed out under the empty cottage\'s door, for whoever drinks the second cup. Maple asked you to keep it. Not yet, dear.' },
     },
   },
   marble: {
@@ -79,11 +156,12 @@ export function createQuests(ctx) {
   function closeJournal() { jour.classList.add('hidden'); if (ctx.state.mode === 'journal') ctx.state.mode = prevMode || 'play'; }
   function renderJournal() {
     const qs = Q(), active = [], done = [];
-    for (const id in qs) (qs[id] >= 100 ? done : active).push(id);
+    for (const id in qs) if (QUESTS[id]) (qs[id] >= 100 ? done : active).push(id);
     active.sort((a, b) => (QUESTS[b].main ? 1 : 0) - (QUESTS[a].main ? 1 : 0));
     const qhtml = (id, isDone) => {
       const def = QUESTS[id], st = def.stages[qs[id]];
-      return `<div class="jq${isDone ? ' done' : ''}${flags.tracked === id ? ' tracked' : ''}" data-q="${id}"><div class="jt">${def.main ? '◆ ' : ''}${def.title}${flags.tracked === id && !isDone ? '<span>tracking</span>' : ''}</div><div class="jd">${st ? st.text : ''}</div></div>`;
+      const txt = st ? (typeof st.text === 'function' ? st.text(flags) : st.text) : '';
+      return `<div class="jq${isDone ? ' done' : ''}${flags.tracked === id ? ' tracked' : ''}" data-q="${id}"><div class="jt">${def.main ? '◆ ' : ''}${def.title}${flags.tracked === id && !isDone ? '<span>tracking</span>' : ''}</div><div class="jd">${txt}</div></div>`;
     };
     const sk = Object.keys(SCHOOLS).map(k => { const s = S()[k] || { lv: 1, xp: 0 }; return `<div class="jsk"><b style="color:${SCHOOLS[k].color}">${SCHOOLS[k].name}</b><span>${s.lv}</span><i><u style="width:${Math.min(100, s.xp / skillNeed(s.lv) * 100).toFixed(0)}%;background:${SCHOOLS[k].color}"></u></i></div>`; }).join('');
     const pockets = items().map(id => `<div class="jitem"><b>${ITEMS[id].name}</b><div>${ITEMS[id].text}</div></div>`).join('') || '<div class="jempty">Nothing but lint.</div>';

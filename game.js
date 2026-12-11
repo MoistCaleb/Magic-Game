@@ -828,6 +828,7 @@ function castNova() {
   shockwave(c, R * 0.75, new THREE.Color(4, 7, 9), 0.4, 0.4);
   shockwave(c, R * 1.15, new THREE.Color(0.8, 2, 5), 0.7, 0.06);
   terrain.chill(c.x, c.z, R * 1.1, 1);
+  village.onFrost(c); // the millpond freezes over
   flashSphere(c.clone().add(new THREE.Vector3(0, 1, 0)), 2.6, new THREE.Color(0.6, 1.4, 2.4), 0.25);
   // Cold mist ring
   for (let i = 0; i < 220; i++) {
@@ -1449,12 +1450,13 @@ function updateReveal(dt) {
 // ---- RPG layer: quests, journal, compass, skills
 function stopInput() { joy.id = null; joy.dx = joy.dy = 0; draw.id = null; draw.pts = []; player.vel.set(0, 0, 0); for (const k in keys) keys[k] = false; }
 const LEVEL_HP = 8, LEVEL_MP = 6;
+const MARKERS = { // where the compass points for each quest stage (the village adds its own)
+  shard: () => shard.pos, emberGate: () => ({ x: GEO.road.at(-1)[0], z: GEO.road.at(-1)[1] }), ember: () => GEO.ember,
+  marble: () => village.marble.pos, bun: () => village.npcs.bun.pos,
+};
 const quests = createQuests({
   flags, state, player, stopInput, sfx, setCorruption: (n, preview) => setCorruption(n, preview),
-  markers: {
-    shard: () => shard.pos, emberGate: () => ({ x: GEO.road.at(-1)[0], z: GEO.road.at(-1)[1] }), ember: () => GEO.ember,
-    marble: () => village.marble.pos, bun: () => village.npcs.bun.pos,
-  },
+  markers: MARKERS,
   onLevel: () => { player.maxHp += LEVEL_HP; player.maxMp += LEVEL_MP; player.hp = player.maxHp; player.mp = player.maxMp; },
 });
 // ---- Brambleford: cottages, villagers, Whiskers, dialogue
@@ -1468,7 +1470,9 @@ const village = createVillage({
     P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
   },
   saveGame: () => saveGame(),
+  startLanternNight: () => startLanternNight(),
 });
+Object.assign(MARKERS, village.markers);
 // ---- house interiors: through the door and into a room that's far too big for the house
 const inCam = { x: 0, z: 0, snap: true };
 const fadeEl = document.createElement('div');
@@ -1512,8 +1516,35 @@ function setCorruption(n, preview = false) {
 }
 function storyBeat() { // scripted scenes that play when their moment comes
   if (state.mode !== 'play' || village.dialogue.active || player.dead) return;
-  if (!flags.intro) village.talk('intro', () => { flags.intro = true; quests.setStage('glimmer', 10); });
-  else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; if (!flags.corruption) setCorruption(1); });
+  if (!flags.intro) village.talk('intro', () => { flags.intro = true; quests.setStage('glimmer', 10); quests.setStage('lantern', 10); });
+  else if (flags.emberRoad && !flags.afterShard) village.talk('afterShard', () => { flags.afterShard = true; });
+}
+// Lantern Night: dusk in the square, the speech with a hole in it, the song with a hole in it,
+// the lanterns going up into the statue's hand. Then home, and the world tips into tier 1.
+function startLanternNight() {
+  fadeThrough(() => {
+    for (const e of enemies) despawn(e);
+    for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
+    state.duskTo = 1; state.dusk = 1; state.festival = true;
+    weather.force({ wind: 0.12, rain: 0, snap: true, wet: 0 });
+    village.festival(true);
+    camTarget.copy(player.pos); wizard.rotation.y = player.facing;
+  }, () => village.talk('lanternNight', () => fadeThrough(() => {
+    village.festival(false);
+    const d = village.doorOut('mote');
+    const px = d.x + Math.sin(d.yaw) * 1.3, pz = d.z + Math.cos(d.yaw) * 1.3; // Mote a few steps out, facing his door; Whiskers stops between him and it
+    player.pos.set(px, groundAt(px, pz), pz); player.facing = d.yaw + Math.PI; wizard.rotation.y = player.facing; player.vel.set(0, 0, 0);
+    village.cat.pin = { x: d.x - Math.sin(d.yaw) * 0.2, z: d.z - Math.cos(d.yaw) * 0.2 }; village.cat.pos.set(village.cat.pin.x, 0, village.cat.pin.z); village.cat.vel.set(0, 0, 0);
+    camTarget.copy(player.pos);
+  }, () => village.talk('homeAgain', () => {
+    state.festival = false; state.duskTo = 0; flags.lanternNight = true; village.cat.pin = null;
+    quests.setStage('lantern', 100);
+    if (quests.stage('glimmer') >= 30) quests.setStage('glimmer', 100);
+    if ((flags.corruption || 0) < 1) setCorruption(1);
+    weather.force(null); state.spawnT = 8;
+    banner('LANTERN NIGHT<small>the lanterns are still up there</small>', 3.2);
+    saveGame();
+  }))));
 }
 
 function respawn() {
@@ -1572,9 +1603,10 @@ function loadGame() {
   if (!d || d.v !== 1) return false;
   Object.assign(flags, d.flags || {});
   if (flags.intro && !flags.quests?.glimmer) { (flags.quests ||= {}).glimmer = flags.emberRoad ? 20 : 10; flags.tracked ||= 'glimmer'; } // older saves
-  if (flags.afterShard && flags.corruption === undefined) flags.corruption = 1; // older saves
+  if (flags.intro && !flags.quests?.lantern) flags.quests.lantern = 10; // older saves
   village.setTier(flags.corruption || 0); applyCorruptionLook();
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
+  if (flags.lanternNight) village.hangLanterns();
   if (flags.emberRoad) { oldRoad.progress = ROAD_LENGTH; emberArea.grow = 1; shard.g.visible = false; world.redrawMask(); }
   world.restore(d.terrain); props.restore(d.props);
   player.pos.set(d.pos[0], 0, d.pos[1]); player.pos.y = groundAt(player.pos.x, player.pos.z);
@@ -1632,7 +1664,7 @@ const weather = createWeather({
   onThunder: (near) => { hemi.intensity = near ? 4 : 2.4; if (near) { screenFlash('rgba(220,225,255,1)', 0.25); juice.shake = Math.max(juice.shake, 0.4); } },
 });
 const ROBE_DRY = new THREE.Color(0x4f55e0), ROBE_WET = new THREE.Color(0x2c2f8a), WX_FOG = new THREE.Color(0x3a4256), WX_BG = new THREE.Color(0x2a3040), WX_ASH = new THREE.Color(0x4a3634);
-const lookFog = new THREE.Color(0x3a3062), lookBg = new THREE.Color(0x2b2452);
+const lookFog = new THREE.Color(0x3a3062), lookBg = new THREE.Color(0x2b2452), DUSK = new THREE.Color(0x120e2a);
 const camTarget = new THREE.Vector3();
 const ORB_IDLE = new THREE.Color(2, 3.5, 8);
 const want = new THREE.Vector3();
@@ -1675,7 +1707,7 @@ function update(dtReal) {
       }
       props.collide(player.pos, 0.45);
       village.collide(player.pos, 0.45);
-      player.pos.y = groundAt(player.pos.x, player.pos.z);
+      player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z), village.iceAt(player.pos.x, player.pos.z));
     }
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
@@ -1775,7 +1807,7 @@ function update(dtReal) {
       state.region0 = true;
       if (reg === 'ember' && quests.stage('glimmer') >= 20) quests.setStage('glimmer', 30);
     }
-    if (state.mode === 'play') spawnerUpdate(dt);
+    if (state.mode === 'play' && !state.festival) spawnerUpdate(dt);
   }
   if (shard.g.visible) {
     shard.gem.rotation.y += dt * 1.5; shard.gem.position.y = 1.3 + Math.sin(time * 2) * 0.2;
@@ -1922,8 +1954,10 @@ function update(dtReal) {
     else l.intensity = 0;
   }
   weather.update(dt, { region: state.region || 'crater', indoor: !!state.indoor, cam: camera.position, player: player.pos, playing: state.mode === 'play' });
-  hemi.intensity += ((1.0 - weather.gloom * 0.3) - hemi.intensity) * Math.min(1, dt * 6);
-  moon.intensity = 2.2 * (1 - weather.gloom * 0.55);
+  state.dusk = (state.dusk || 0) + ((state.duskTo || 0) - (state.dusk || 0)) * Math.min(1, dt * 0.15);
+  const dusk = state.dusk;
+  hemi.intensity += ((1.0 - weather.gloom * 0.3) * (1 - dusk * 0.45) - hemi.intensity) * Math.min(1, dt * 6);
+  moon.intensity = 2.2 * (1 - weather.gloom * 0.55) * (1 - dusk * 0.6);
   if (!state.indoor) world.update(dt, time, camTarget.x, camTarget.z); // stream terrain around what the camera looks at
   stars.position.set(camera.position.x, 0, camera.position.z);
   mistSea.position.x = camera.position.x; mistSea.position.z = camera.position.z;
@@ -2002,7 +2036,8 @@ function update(dtReal) {
   const cd = (camDist + extra + (window.__game?.camZoom || 0)) * 1.09, lift = camFocus.w * camFocus.h * 0.3;
   cine.elev += (elev - cine.elev) * Math.min(1, dtReal * 1.5);
   scene.fog.density = 0.02 * camDist * 1.09 / cd * (1 + weather.gloom * 0.7); // thin the fog as the camera pulls back; rain closes it in
-  { const wx = weather.ash > weather.rain ? WX_ASH : WX_FOG; scene.fog.color.copy(lookFog).lerp(wx, weather.gloom * 0.6); scene.background.copy(lookBg).lerp(WX_BG, weather.gloom * 0.6); }
+  { const wx = weather.ash > weather.rain ? WX_ASH : WX_FOG; scene.fog.color.copy(lookFog).lerp(wx, weather.gloom * 0.6); scene.background.copy(lookBg).lerp(WX_BG, weather.gloom * 0.6);
+    if (state.dusk > 0.01) { scene.fog.color.lerp(DUSK, state.dusk * 0.55); scene.background.lerp(DUSK, state.dusk * 0.6); } }
   const ce = Math.cos(cine.elev), se = Math.sin(cine.elev), syw = Math.sin(cine.yaw), cyw = Math.cos(cine.yaw);
   camera.position.set(camTarget.x + syw * ce * cd, camTarget.y + se * cd, camTarget.z + cyw * ce * cd);
   // don't let a low camera dip into a hillside

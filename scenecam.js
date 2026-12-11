@@ -91,6 +91,21 @@ export function createSceneCam(resolve, groundAt, blocked = () => false) {
         wantLook.copy(a).addScaledVector(d, 6);
         return true;
       }
+      case 'up': { // low beside Mote, looking up at something rising (lanterns, the statue's hand)
+        const T = S[0]; if (!T) return false;
+        head(mote, a); head(T, b);
+        d.subVectors(b, a).setY(0); if (d.lengthSq() < 1e-4) d.set(0, 0, -1); d.normalize(); side.crossVectors(UP, d);
+        wantPos.copy(a).addScaledVector(d, 1.4).addScaledVector(side, 2.6 * pushK).addScaledVector(UP, -0.7); // in front of the crowd and off to one side, so it's sky behind
+        wantLook.copy(b);
+        return true;
+      }
+      case 'low': { // through Mote's eyes, down at something small looking up at him (Mote hides when the lens is this close)
+        const A = S[0] || mote; head(A, a); head(mote, b);
+        d.subVectors(a, b).setY(0); if (d.lengthSq() < 1e-4) fwd(mote.yaw, d); d.normalize(); side.crossVectors(UP, d);
+        wantPos.copy(b).addScaledVector(d, -0.5 + 0.6 * (1 - pushK)).addScaledVector(side, 0.25).addScaledVector(UP, -0.1);
+        wantLook.copy(a).addScaledVector(UP, -0.1);
+        return true;
+      }
       case 'follow': {
         const A = S[0] || mote; head(A, a);
         const dist = 6.5 * pushK;
