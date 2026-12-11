@@ -81,7 +81,7 @@ export function createSidePlaces(ctx) {
       L('whiskers', '...', { slow: true }),
       L('mote', 'Well. It says plant something. So.'),
     ],
-    gardenGrew: () => [L('n', 'Little green things push up out of the dirt, as if they had been waiting to be asked.'), L('mote', 'Hello, little green things.')],
+    gardenGrew: () => [L('n', 'Little green things push up out of the dirt, as if they had been waiting to be asked.', { cam: 'look garden' }), L('mote', 'Hello, little green things.')],
     gardenBloom: () => tier() >= 1
       ? [L('n', 'The flowers open, gold and round, all at once.'), L('n', 'They turn to face you. Not the sun. You.', { slow: true }), L('mote', '...That\'s friendly of them.')]
       : [L('n', 'The flowers open, gold and round, all at once.'), L('mote', "Sunpetals! Hettie will want some. I'll tell her they're for her pinch."), L('whiskers', 'Mrow.')],
