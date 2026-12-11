@@ -160,8 +160,8 @@ export function createSidePlaces(ctx) {
   const CATCH = [
     [0.85, () => tier() >= 1 && Math.random() < 0.4
       ? [L('n', 'You pull up a fish with a person\'s eyes. Brown, and patient, and a bit sad.'), L('fen', '...', { slow: true }), L('n', 'Fen takes it off the hook and puts it back very gently. She doesn\'t say anything for a long time.'), L('fen', 'he had brown eyes.')]
-      : [L('n', 'A fat silver fish, flapping and furious.'), L('fen', "hm. that's a good one. ansel used to—"), L('fen', '...never mind. keep it.'), L('n', '', { act: () => addCoins(6) })]],
-    [0.6, () => [L('n', 'A small speckled fish.'), L('fen', 'hm. fine.'), L('n', '', { act: () => addCoins(3) })]],
+      : [L('n', 'A fat silver fish, flapping and furious.'), L('fen', "hm. that's a good one. ansel used to—"), L('fen', '...never mind. keep it.'), L('n', 'You sell it to Fen for 6✦. She pretends not to want it.', { act: () => addCoins(6) })]],
+    [0.6, () => [L('n', 'A small speckled fish.'), L('fen', 'hm. fine.'), L('n', '+3✦', { act: () => addCoins(3) })]],
     [0.35, () => [L('n', 'A boot.'), L('fen', "that's my boot. i've been looking for that."), L('fen', '...i don\'t own boots.')]],
     [0, () => [L('n', 'The line goes slack. Nothing.'), L('fen', "don't scare the fish.")]],
   ];
@@ -170,7 +170,7 @@ export function createSidePlaces(ctx) {
 
   // ---- shops: Hettie's buns (once she has her pinch back), Wick's lamp oil (once you know the light)
   const coins = () => flags.coins || 0;
-  const buy = (cost, ok, then) => coins() >= cost ? [L('n', '', { act: () => { addCoins(-cost); ok(); } }), ...then] : [L('n', "You haven't got enough. You turn out your pockets. A button, a bit of string, a feeling you've forgotten something.")];
+  const buy = (cost, ok, then) => coins() >= cost ? [L('n', `You hand over ${cost}✦.`, { act: () => { addCoins(-cost); ok(); } }), ...then] : [L('n', "You haven't got enough. You turn out your pockets. A button, a bit of string, a feeling you've forgotten something.")];
   const fixN = (lines) => lines.map(l => (l.text === '' ? { ...l, text: '✦' } : l));
   const HS = at(-12.8, 13.4), WS = at(7.4, 12.2);
   for (const [p, col] of [[HS, 0xd86a5a], [WS, 0x3a3a5a]]) {
@@ -220,7 +220,7 @@ export function createSidePlaces(ctx) {
 
   // ---- the Old Quarry: dig, and the crater gives things back
   const QY = GEO.quarry, qc = at(QY.x, QY.z);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, r = 9.5 + (i % 3); const x = QY.x + Math.cos(a) * r, z = QY.z + Math.sin(a) * r; const b = K.box(1.6 + (i % 2), 1.2 + (i % 3) * 0.5, 1.4, stone, x, gy(x, z) + 0.5, z, 0.04); b.rotation.y = a; root.add(b); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, r = 9.5 + (i % 3); const x = QY.x + Math.cos(a) * r, z = QY.z + Math.sin(a) * r; const b = K.box(1.6 + (i % 2), 1.2 + (i % 3) * 0.5, 1.4, stone, x, gy(x, z) + 0.5, z, 0.04); b.rotation.y = a; root.add(b); colliders.push({ x, z, rot: a, hw: (1.6 + (i % 2)) / 2, hd: 0.7 }); }
   const mound = (p) => { const m = K.mesh(new THREE.SphereGeometry(0.7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), soil, p.x, p.y, p.z); m.scale.y = 0.45; root.add(m); return m; };
   const rise = (obj, to, dur = 1.4) => { const y0 = obj.position.y, t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / 1000 / dur); obj.position.y = y0 + (to - y0) * (1 - (1 - u) ** 3); if (u < 1) requestAnimationFrame(step); }; step(); };
   // melted armour: a breastplate that has run like wax
@@ -243,7 +243,7 @@ export function createSidePlaces(ctx) {
     g.beginPath(); g.ellipse(128, 170, 120, 18, 0, 0, Math.PI); g.stroke();
     g.fillStyle = 'rgba(20,10,10,.55)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(Math.random() * 256, Math.random() * 192, Math.random() * 14, 0, 6.3); g.fill(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    mural.add(K.box(2.4, 1.9, 0.3, stone, 0, 0.95, 0, 0.04));
+    mural.add(K.box(2.4, 1.9, 0.3, stone, 0, 0.95, 0, 0.04)); colliders.push({ x: MP.x, z: MP.z, rot: mural.rotation.y, hw: 1.2, hd: 0.2 });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.65), new THREE.MeshBasicMaterial({ map: tex })); face.position.set(0, 0.95, 0.16); mural.add(face); }
   // the husk: Mote-shaped, empty, like a cicada's skin. Sitting, facing the village.
   const HP = at(QY.x + 1.5, QY.z + 4.5), husk = new THREE.Group(); root.add(husk);
@@ -265,16 +265,16 @@ export function createSidePlaces(ctx) {
   const dig = (id) => { (flags.dug ||= {})[id] = true; const d = DIGS.find(x => x[0] === id); d[2].userData.mound.visible = false; rise(d[2], d[1].y + d[3]); P.burst(V(d[1].x, d[1].y + 0.4, d[1].z), 40, 5, [[0.5, 0.4, 0.3], [0.7, 0.55, 0.4]], 0.35, 0.8, { up: 3 }); d[2].userData.tg.label = 'LOOK'; };
   Object.assign(scripts, {
     digArmour: () => [L('n', 'You dig. Something metal.', { cam: 'close mote', act: () => dig('digArmour') }),
-      L('n', "A breastplate. It has melted, and run, and set again, like a candle somebody left in a window.", { cam: 'look digArmour push' }),
+      L('n', "A breastplate. It has melted, and run, and set again, like a candle somebody left in a window.", { cam: 'two digArmour mote' }),
       L('mote', 'Somebody was wearing this.'), L('n', 'Inside, where a heart would go, the metal has run thinnest.'), L('mote', "I hope they weren't. I hope it was on a stand.")],
     digArmourLook: () => [L('n', 'The melted breastplate. You hope it was on a stand.')],
     digMural: () => [L('n', 'You dig, and the spade scrapes flat stone. You keep going.', { cam: 'close mote', act: () => dig('digMural') }),
-      L('n', 'A slab, carved and scorched. A tall figure in a pointed hat with both arms up. Above him, a spiral.', { cam: 'look digMural push' }),
+      L('n', 'A slab, carved and scorched. A tall figure in a pointed hat with both arms up. Above him, a spiral.', { cam: 'two digMural mote' }),
       L('n', 'Small figures all around the edge, running. A curved line under everything, like the rim of a bowl.'),
       L('mote', "...That's a very big hat."), L('whiskers', '......', { slow: true }), L('mote', "It's just a picture, Whiskers. It's very old.")],
     digMuralLook: () => [L('n', 'The scorched mural. The tall figure. The spiral. The little people, running.')],
     digHusk: () => [L('n', 'You dig. The dirt here is soft and warm, and comes away in one piece, like a lid.', { cam: 'close mote', act: () => dig('digHusk') }),
-      L('n', 'Something sits up out of the ground.', { cam: 'look digHusk push', slow: true }),
+      L('n', 'Something sits up out of the ground.', { cam: 'two digHusk mote slow' }),
       L('n', "It's you.", { slow: true }),
       L('n', "Or it's shaped like you. Amber, and hollow, and split down the back, the way a cicada's skin is split when the cicada has gone.", {}),
       L('n', 'It is sitting with its hands in its lap. It is facing the village.'),
