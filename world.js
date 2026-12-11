@@ -71,7 +71,7 @@ export const GEO = {
 };
 // flat pads the village sits on (also protected from spell damage)
 export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 })),
-  ...Object.values(GEO.spots), GEO.inn, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
+  ...Object.values(GEO.spots), GEO.inn, GEO.windmill, GEO.bramble, { x: GEO.quarry.x, z: GEO.quarry.z, r: GEO.quarry.r, sink: { r: 9, depth: 2.2 } }, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
 export function padProtect(x, z) { // 0 on a pad (no deformation), 1 away from them
   let k = 1;
   for (const p of PADS) { const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2); if (d < p.r + 3) k = Math.min(k, smooth(p.r, p.r + 3, d)); }

@@ -100,10 +100,11 @@ export function createSidePlaces(ctx) {
   for (let i = 0; i < 4; i++) { const l = K.mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.32, 8), paper, -0.6 + i * 0.4, 1.02, (i % 2) * 0.15 - 0.07); table.add(l); }
   colliders.push({ x: LT.x, z: LT.z, rot: 0.5, hw: 0.9, hd: 0.4 });
   const lanternOpen = () => (flags.quests?.lantern || 0) >= 10 && (flags.quests?.lantern || 0) < 100 && !flags.myLantern;
-  ctx.addTarget({ id: 'lanternTable', at: () => LT, r: 2.2, label: 'CRAFT', when: lanternOpen, run: () => ctx.talk('lanternPick') });
+  let pendingPat = null;
+  ctx.addTarget({ id: 'lanternTable', at: () => LT, r: 2.2, label: 'CRAFT', when: lanternOpen, run: () => { pendingPat = null; ctx.talk('lanternPick', () => { if (pendingPat) craft(pendingPat); }); } });
   const PATTERNS = { star: '#ffe08a', moon: '#c8d8ff', spiral: '#ffb08a' };
   function craft(pat) {
-    ctx.trace({ title: pat === 'spiral' ? 'A SPIRAL' : `A ${pat.toUpperCase()}`, rune: flags.corruption >= 0 && pat !== 'spiral' && Math.random() < 0 ? 'spiral' : pat, color: PATTERNS[pat] }, (sc) => {
+    ctx.trace({ title: pat === 'spiral' ? 'A SPIRAL' : `A ${pat.toUpperCase()}`, rune: pat, color: PATTERNS[pat] }, (sc) => {
       flags.myLantern = pat; flags.myLanternScore = sc; addCoins(3);
       ctx.talk(pat === 'spiral' ? 'lanternSpiral' : 'lanternMade');
     });
@@ -112,9 +113,9 @@ export function createSidePlaces(ctx) {
     lanternPick: () => [
       L('n', "Paper lanterns waiting to be finished, and a pot of ink. A card says: DRAW YOUR OWN! -P", { cam: 'look lanternTable' }),
       L('mote', 'What shall I put on mine, Whiskers?', { choices: [
-        { text: 'A star', next: [L('n', 'You dip the brush.', { act: () => setTimeout(() => craft('star'), 50) })] },
-        { text: 'A moon', next: [L('n', 'You dip the brush.', { act: () => setTimeout(() => craft('moon'), 50) })] },
-        { text: 'Something else', next: [L('n', "You dip the brush, and before you've decided anything your hand is already moving.", { act: () => setTimeout(() => craft('spiral'), 50) })] },
+        { text: 'A star', next: [L('n', 'You dip the brush.', { act: () => { pendingPat = 'star'; } })] },
+        { text: 'A moon', next: [L('n', 'You dip the brush.', { act: () => { pendingPat = 'moon'; } })] },
+        { text: 'Something else', next: [L('n', "You dip the brush, and before you've decided anything your hand is already moving.", { act: () => { pendingPat = 'spiral'; } })] },
       ] }),
     ],
     lanternMade: () => [L('n', `Your lantern has a ${flags.myLantern} on it.${(flags.myLanternScore || 0) > 0.8 ? ' It is very good. Suspiciously good.' : ' It is a bit wonky. You love it.'}`), L('mote', "There. That one's mine. I'll find it in the sky.")],
@@ -136,14 +137,15 @@ export function createSidePlaces(ctx) {
     { rune: 'spiral', title: 'LESSON THREE', say: [L('ida', "There's no lesson three. I don't teach it. Nobody teaches it."), L('ida', 'But I would like to see you draw it. Just once. On the board, where I can wipe it off.'), L('mote', 'Draw what?'), L('ida', 'You know what.', { slow: true })],
       after: () => [L('n', 'Ida drops the chalk.'), L('ida', '...Thank you. That\'s all. Class dismissed.', { slow: true }), L('n', 'She wipes the board very, very thoroughly. She keeps wiping long after it is clean.')] },
   ];
-  ctx.addTarget({ id: 'lesson', at: () => LS, r: 1.8, label: 'LESSON', when: () => (flags.lessons || 0) < LESSONS.length, run: () => ctx.talk('lessonStart') });
+  ctx.addTarget({ id: 'lesson', at: () => LS, r: 1.8, label: 'LESSON', when: () => (flags.lessons || 0) < LESSONS.length, run: () => ctx.talk('lessonStart', () => {
+    const n = flags.lessons || 0, les = LESSONS[n];
+    ctx.trace({ title: les.title, rune: les.rune, color: '#f0f0ff' }, (sc) => { flags.lessons = n + 1; quests.addSkillXp?.('arcane', 120 + n * 60); addCoins(4); les._sc = sc; ctx.talk('lessonEnd'); });
+  }) });
   let curLesson = null;
   Object.assign(scripts, {
     lessonStart: () => {
       const n = flags.lessons || 0, les = LESSONS[n]; curLesson = les;
-      return [...les.say.map((l, i) => i === les.say.length - 1 ? { ...l, act: () => setTimeout(() => ctx.trace({ title: les.title, rune: les.rune, color: '#f0f0ff' }, (sc) => {
-        flags.lessons = n + 1; quests.addSkillXp?.('arcane', 120 + n * 60); addCoins(4); les._sc = sc; ctx.talk('lessonEnd');
-      }), 50) } : l)];
+      return les.say;
     },
     lessonEnd: () => curLesson.after(curLesson._sc || 0),
   });
@@ -163,7 +165,7 @@ export function createSidePlaces(ctx) {
     [0.35, () => [L('n', 'A boot.'), L('fen', "that's my boot. i've been looking for that."), L('fen', '...i don\'t own boots.')]],
     [0, () => [L('n', 'The line goes slack. Nothing.'), L('fen', "don't scare the fish.")]],
   ];
-  scripts.fishCaught = () => CATCH.find(([t]) => fishScore >= t)[1]().filter(l => l.text || l.act).map(l => l.text ? l : { ...l, text: '...' });
+  scripts.fishCaught = () => CATCH.find(([t]) => fishScore >= t)[1]().map(l => (l.text ? l : { ...l, text: '✦' }));
   partner.fishCaught = 'fen';
 
   // ---- shops: Hettie's buns (once she has her pinch back), Wick's lamp oil (once you know the light)
@@ -258,9 +260,9 @@ export function createSidePlaces(ctx) {
     obj.position.set(p.x, p.y + (done ? dy : -2.6), p.z);
     const m = mound(p); m.visible = !done; obj.userData.mound = m;
     S(id, p, 0.9);
-    ctx.addTarget({ id, at: () => p, r: 1.9, label: done ? 'LOOK' : 'DIG', run: () => ctx.talk((flags.dug || {})[id] ? id + 'Look' : id) });
+    const tg = { id, at: () => p, r: 1.9, label: done ? 'LOOK' : 'DIG', run: () => ctx.talk((flags.dug || {})[id] ? id + 'Look' : id) }; obj.userData.tg = tg; ctx.addTarget(tg);
   }
-  const dig = (id) => { (flags.dug ||= {})[id] = true; const d = DIGS.find(x => x[0] === id); d[2].userData.mound.visible = false; rise(d[2], d[1].y + d[3]); P.burst(V(d[1].x, d[1].y + 0.4, d[1].z), 40, 5, [[0.5, 0.4, 0.3], [0.7, 0.55, 0.4]], 0.35, 0.8, { up: 3 }); const t = ctx.targets?.find(t => t.id === id); if (t) t.label = 'LOOK'; };
+  const dig = (id) => { (flags.dug ||= {})[id] = true; const d = DIGS.find(x => x[0] === id); d[2].userData.mound.visible = false; rise(d[2], d[1].y + d[3]); P.burst(V(d[1].x, d[1].y + 0.4, d[1].z), 40, 5, [[0.5, 0.4, 0.3], [0.7, 0.55, 0.4]], 0.35, 0.8, { up: 3 }); d[2].userData.tg.label = 'LOOK'; };
   Object.assign(scripts, {
     digArmour: () => [L('n', 'You dig. Something metal.', { cam: 'close mote', act: () => dig('digArmour') }),
       L('n', "A breastplate. It has melted, and run, and set again, like a candle somebody left in a window.", { cam: 'look digArmour push' }),

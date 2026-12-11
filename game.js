@@ -14,6 +14,8 @@ import { createInteriors } from './interiors.js';
 import { createWeather } from './weather.js';
 import { createEmber } from './ember.js';
 import { createOldRoad } from './oldroad.js';
+import { createTrace } from './trace.js';
+import { createSidePlaces } from './sideplaces.js';
 
 // =====================================================================
 //  CONFIG
@@ -693,6 +695,7 @@ function killEnemy(e, pal) {
   e.mat.dispose();
   state.score += e.T.score * (1 + Math.floor(state.combo / 5));
   state.combo++; state.comboT = 2.2;
+  flags.coins = (flags.coins || 0) + (e.elite ? 10 : e.type === 'brute' ? 3 : 1); // what the wild things leave behind
   state.kills++;
   sfx('die');
 }
@@ -1533,9 +1536,16 @@ const road = createOldRoad({
   enemies, addProjectile, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx, talk: (id, after) => village.talk(id, after), saveGame: () => saveGame(),
   spawn: (t, x, z) => makeEnemy(t, x, z),
 });
-Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id), ember, scripts: road.scripts, partner: road.partner, portraits: road.portraits, npcs: road.talkers });
+// ---- around the crater and at home: the garden, lanterns, lessons, fishing, shops, the windmill, the quarry, Bramblewood
+const tracer = createTrace({ state, stopInput, sfx });
+const side = createSidePlaces({
+  scene, K: EK, groundAt, player, state, flags, quests, P, GEO, L: village.L, colliders: village.colliders, addTarget: village.addTarget,
+  talk: (id, after) => village.talk(id, after), trace: tracer.trace, heal: healPlayer, saveGame: () => saveGame(), sfx, wizard,
+  spawn: (t, x, z, o) => makeEnemy(t, x, z, o), banner: (h, d) => banner(h, d),
+});
+Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id) || side.subject(id), ember, scripts: { ...road.scripts, ...side.scripts }, partner: { ...road.partner, ...side.partner }, portraits: road.portraits, npcs: road.talkers });
 Object.assign(village.cast, road.castAdd);
-Object.assign(MARKERS, { workshop: ember.markers.workshop, inn: road.markers.inn, toll: road.markers.toll });
+Object.assign(MARKERS, side.markers, { workshop: ember.markers.workshop, inn: road.markers.inn, toll: road.markers.toll });
 // ---- house interiors: through the door and into a room that's far too big for the house
 const inCam = { x: 0, z: 0, snap: true };
 const fadeEl = document.createElement('div');
@@ -1894,6 +1904,7 @@ function update(dtReal) {
   followSun(camTarget.x, camTarget.y, camTarget.z);
   ember.update(dt);
   road.update(dt, time);
+  side.update(dt, time);
   quests.update(dtReal);
   if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
@@ -2314,4 +2325,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
