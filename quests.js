@@ -219,14 +219,15 @@ export function createQuests(ctx) {
     }
     // compass: the camera always looks north (-z), so bearings map straight across
     const W = comp.clientWidth * 0.42 || 120; // px for ±90°
-    for (const [e, a] of cardEls) { const d = Math.atan2(Math.sin(a), Math.cos(a)); e.style.transform = `translateX(${(d / (Math.PI / 2)) * W}px)`; e.style.opacity = Math.abs(d) > Math.PI / 2 + 0.2 ? 0 : 1; }
+    const yaw = ctx.camYaw?.() || 0; // the camera can swing round; bearings are drawn relative to where it looks
+    for (const [e, a] of cardEls) { const d = Math.atan2(Math.sin(a + yaw), Math.cos(a + yaw)); e.style.transform = `translateX(${(d / (Math.PI / 2)) * W}px)`; e.style.opacity = Math.abs(d) > Math.PI / 2 + 0.2 ? 0 : 1; }
     const tq = flags.tracked && QUESTS[flags.tracked], st = tq && tq.stages[Q()[flags.tracked]];
     const mkId = st && (typeof st.marker === 'function' ? st.marker(flags) : st.marker), mk = mkId && ctx.markers[mkId]?.();
     trackedAt = mk || null;
     comp.classList.toggle('hidden', ctx.state.mode === 'title');
     if (mk) {
       const dx = mk.x - ctx.player.pos.x, dz = mk.z - ctx.player.pos.z, dist = Math.hypot(dx, dz);
-      const a = Math.atan2(dx, -dz); // 0 = north (screen up)
+      let a = Math.atan2(dx, -dz) + yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); // 0 = screen up
       const clamped = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, a));
       pin.style.transform = `translateX(${(clamped / (Math.PI / 2)) * W}px)`; pin.style.opacity = 1;
       distEl.textContent = dist < 4 ? '' : `${Math.round(dist)}m`;

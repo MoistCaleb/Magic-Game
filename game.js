@@ -409,6 +409,22 @@ function flashSphere(pos, radius, color, dur = 0.3) {
 // Camera focus: pulls the camera back to keep a big event (the ultimate) in frame with the player.
 const gLook = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 // the gameplay camera's director state (see the camera section of update)
+const DOORS = []; // { x, z, fx, fz }: where each door is and which way it faces
+let doorHold = null;
+function doorFacingAway() {
+  let best = null, bd = Infinity;
+  for (const d of DOORS) {
+    if (d.fz > -0.25) continue; // faces the camera's usual side already: nothing to do
+    const dist = Math.hypot(player.pos.x - d.x, player.pos.z - d.z);
+    const reach = d === doorHold ? 8 : 5; // let go further out than we take hold, so it can't flicker
+    if (dist > reach || dist > bd) continue;
+    const toward = (d.x - player.pos.x) * player.vel.x + (d.z - player.pos.z) * player.vel.z; // walking at it, or standing still
+    if (d !== doorHold && toward < -0.5) continue;
+    best = d; bd = dist;
+  }
+  doorHold = best;
+  return best && { yaw: Math.atan2(best.fx, best.fz) * 0.82 }; // not quite all the way round: enough to see the door, and less of a spin
+}
 const cine = { yaw: 0, inYaw: 0, elev: 0.85, roll: 0, drift: 0, idleT: 0, runT: 0, idle: 0, travel: 0, fight: 0, lead: new THREE.Vector3(), pv: new THREE.Vector3(), est: null };
 // a new place: a wide, slow establishing shot over it
 const EST_AT = { crater: () => GEO.square, road: () => ({ x: GEO.road[7][0], z: GEO.road[7][1] }), wood: () => ({ x: GEO.road[11][0], z: GEO.road[11][1] }), ember: () => GEO.ember };
@@ -1608,7 +1624,7 @@ const MARKERS = { // where the compass points for each quest stage (the village 
 };
 const quests = createQuests({
   flags, state, player, stopInput, sfx, setCorruption: (n, preview) => setCorruption(n, preview),
-  markers: MARKERS,
+  markers: MARKERS, camYaw: () => cine.yaw,
   onLevel: () => { player.maxHp += LEVEL_HP; player.maxMp += LEVEL_MP; player.hp = player.maxHp; player.mp = player.maxMp; },
 });
 // ---- Brambleford: cottages, villagers, Whiskers, dialogue
@@ -1643,6 +1659,7 @@ const road = createOldRoad({
   enemies, addProjectile, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx, talk: (id, after) => village.talk(id, after), saveGame: () => saveGame(),
   spawn: (t, x, z) => makeEnemy(t, x, z), trace: (o, cb) => tracer.trace(o, cb), learnSpell: (k) => learnSpell(k),
 });
+DOORS.push(...village.doors, { x: road.markers.inn().x, z: road.markers.inn().z, fx: 0, fz: -1 });
 // ---- around the crater and at home: the garden, lanterns, lessons, fishing, shops, the windmill, the quarry, Bramblewood
 const tracer = createTrace({ state, stopInput, sfx });
 const book = createSpellBook({ SPELLS, knows, state, stopInput });
@@ -2198,7 +2215,13 @@ function update(dtReal) {
   cine.lead.z += (player.vel.z * 0.42 - cine.lead.z) * Math.min(1, dtReal * 2);
   // turn: on a long run the camera eases round behind the direction of travel (only so far);
   // standing still, it drifts slowly round Mote
-  if (cine.runT > 1.2 && playing) {
+  // doors on the far side of a building: walk up to one and the camera comes slowly round to its
+  // side so you can see it, then eases back once you leave. Only near the door, never in a fight.
+  const door = playing && !fN && !state.indoor ? doorFacingAway() : null;
+  if (door) {
+    let d = door.yaw - cine.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    cine.yaw += d * Math.min(1, dtReal * 1.1);
+  } else if (cine.runT > 1.2 && playing) {
     const dirYaw = Math.atan2(-player.vel.x, -player.vel.z); // the yaw that would put the camera behind
     let d = dirYaw - cine.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     const want = Math.max(-0.75, Math.min(0.75, cine.yaw + d * 0.5));

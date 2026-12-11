@@ -1152,6 +1152,7 @@ export function createVillage(ctx) {
   return {
     update, colliders, cat, catHome, catOut, ext, cast, L, pick, HEAD, addTarget: (t) => targets.push(t), npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     onFrost, iceAt, festival, hangLanterns, pickups, pond, LOSTSPOTS, PALM,
+    doors: ['mote', 'maple', 'bakery', 'empty'].map(id => { const h = houses[id], f = facing(h), p = doorSpot(h, 0.6); return { x: p.x, z: p.z, fx: f.x, fz: f.z }; }),
     markers: {
       sunpetal: () => LOSTSPOTS.sunpetal, page7: () => LOSTSPOTS.page7,
       verse: () => nearestOf([0, 1, 2].filter(i => !verses().includes(i)).map(i => LOSTSPOTS[`verse${i}`])),

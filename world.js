@@ -81,9 +81,17 @@ export const WS = 1.6;
   for (const k of ['ember', 'windmill', 'quarry', 'bramble']) { GEO[k].x *= WS; GEO[k].z *= WS; }
   for (const k of ['inn', 'toll']) { const n = nearest(GEO[k].x, GEO[k].z); GEO[k].x = n[0] * WS + (GEO[k].x - n[0]); GEO[k].z = n[1] * WS + (GEO[k].z - n[1]); }
 }
+// out in the wilds, placed in the stretched world (so these are already in final metres)
+Object.assign(GEO, {
+  stones: { x: 236, z: -62, r: 9 },    // the Windmoor: a ring of standing stones on a rise
+  hut: { x: 318, z: 64, r: 6 },        // the Windmoor: a shepherd's hut, empty
+  scarecrow: { x: 420, z: 8, r: 3 },   // the Windmoor: a field of nothing, and something standing in it
+  chapel: { x: 650, z: 66, r: 9 },     // the Drizzlemere: a chapel half sunk in a pool
+  grotto: { x: 702, z: -18, r: 6 },    // the Drizzlemere: a mossy hollow under a bank, and someone asleep in it
+});
 // flat pads the village sits on (also protected from spell damage)
 export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 })),
-  ...Object.values(GEO.spots), GEO.inn, GEO.windmill, GEO.bramble, { x: GEO.quarry.x, z: GEO.quarry.z, r: GEO.quarry.r, sink: { r: 9, depth: 2.2 } }, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
+  ...Object.values(GEO.spots), GEO.inn, GEO.windmill, GEO.bramble, GEO.stones, GEO.hut, GEO.scarecrow, GEO.grotto, { x: GEO.chapel.x, z: GEO.chapel.z, r: GEO.chapel.r + 3, sink: { r: 8, depth: 1.2 } }, { x: GEO.quarry.x, z: GEO.quarry.z, r: GEO.quarry.r, sink: { r: 9, depth: 2.2 } }, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
 export function padProtect(x, z) { // 0 on a pad (no deformation), 1 away from them
   let k = 1;
   for (const p of PADS) { const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2); if (d < p.r + 3) k = Math.min(k, smooth(p.r, p.r + 3, d)); }
