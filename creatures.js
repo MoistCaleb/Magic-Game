@@ -265,6 +265,7 @@ export const SPECIES = {
 export const ROSTER = {
   crater: { grunt: 'brambleberry', brute: 'thistlehog', caster: 'glimwick' },
   road: { grunt: 'dustbun', brute: 'stumpkin', caster: 'puffcap' },
+  wood: { grunt: 'brambleberry', brute: 'stumpkin', caster: 'puffcap' }, // damp things: berries and mushrooms
   ember: { grunt: 'cinderling', brute: 'kilnback', caster: 'sootwisp' },
 };
 

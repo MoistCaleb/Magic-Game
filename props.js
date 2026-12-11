@@ -91,7 +91,8 @@ export function createProps(scene, world, toonGradient) {
     if (byChunk.has(key)) return byChunk.get(key);
     const r = rand((cx * 73856093) ^ (cz * 19349663) ^ 0x5bd1e995), list = [];
     for (let i = 0; i < 90; i++) {
-      const x = cx * CHUNK + r() * CHUNK, z = cz * CHUNK + r() * CHUNK, b = baseGround(x, z), roll = r(), rot = r() * Math.PI * 2, s = 0.8 + r() * 0.5;
+      const x = cx * CHUNK + r() * CHUNK, z = cz * CHUNK + r() * CHUNK, b = baseGround(x, z), roll = r(), rot = r() * Math.PI * 2;
+      let s = 0.8 + r() * 0.5;
       if (b.road > 0.08) continue;
       if (padProtect(x, z) < 1) continue; // keep the cottages and the square clear
       const inVillage = Math.hypot(x - GEO.square.x, z - GEO.square.z) < 26;
@@ -99,11 +100,17 @@ export function createProps(scene, world, toonGradient) {
       if (b.ember > 0.5) kind = roll < 0.12 ? 'deadtree' : roll < 0.24 ? 'ashrock' : roll < 0.32 ? 'crystal' : null;
       else {
         const forest = fbm(x * 0.018 + 4, z * 0.018 - 9, 3);
+        const cr = Math.hypot(x - GEO.crater.x, z - GEO.crater.z);
+        const wood = cr > GEO.crater.r * 1.3 && x > GEO.moorEnd - 20 + forest * 30; // the Drizzlemere: dark wet pinewood
+        const moor = cr > GEO.crater.r * 1.3 && !wood;                               // the Windmoor: wide, bare, stony
         if (inVillage) kind = roll < 0.12 ? 'bush' : roll < 0.4 ? 'flowers' : null; // gardens, no forest
+        else if (wood) kind = forest > -0.25 ? (roll < 0.55 ? 'pine' : roll < 0.62 ? 'tree' : roll < 0.7 ? 'bush' : roll < 0.74 ? 'rock' : null) : (roll < 0.1 ? 'pine' : roll < 0.3 ? 'bush' : null);
+        else if (moor) kind = forest > 0.32 ? (roll < 0.2 ? 'tree' : roll < 0.3 ? 'pine' : null) : (roll < 0.035 ? 'rock' : roll < 0.045 ? 'tree' : roll < 0.12 ? 'bush' : roll < 0.3 ? 'flowers' : null);
         else if (forest > 0.12) kind = roll < 0.42 ? 'tree' : roll < 0.7 ? 'pine' : roll < 0.8 ? 'bush' : null;
         else kind = roll < 0.05 ? 'tree' : roll < 0.09 ? 'rock' : roll < 0.2 ? 'bush' : roll < 0.42 ? 'flowers' : null;
       }
       if (!kind) continue;
+      if (kind === 'rock' && Math.hypot(x - GEO.crater.x, z - GEO.crater.z) > GEO.crater.r * 1.3 && x < GEO.moorEnd) s *= 1.6 + r() * 1.2; // lone moor boulders
       list.push({ id: `${key},${i}`, kind, x, z, rot, s, y: 0, idx: -1, tint: 0.85 + r() * 0.3 });
     }
     byChunk.set(key, list);

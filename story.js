@@ -386,26 +386,7 @@ export function createVillage(ctx) {
       [L('n', 'The door is still locked.'), L('n', 'Something on the other side shifts its weight.', { slow: true })],
       [L('n', 'Locked.')],
     ]),
-    // ---- inside the houses. Every one is far too big for itself.
-    enter_mote: () => [
-      L('n', 'Home. It smells of ink and dried lavender.', { cam: 'follow mote' }),
-      L('n', 'The hall goes back a long way.', { cam: 'look mote_farDoor slow' }),
-      L('n', 'A long, long way.', { cam: 'look mote_farDoor push slow' }),
-      L('mote', 'It always has!', { cam: 'close mote' }),
-      L('mote', '[pause]...Hasn\'t it?'),
-    ],
-    enter_maple: () => [
-      L('n', "Maple's cottage. From the lane it's about the size of a garden shed.", { cam: 'follow mote' }),
-      L('n', 'In here it has a hallway.', { cam: 'look maple_stairs slow' }),
-      L('n', 'And stairs.', { cam: 'look maple_stairs push slow' }),
-      L('mote', 'Cosy!', { cam: 'close mote' }),
-    ],
-    enter_bakery: () => [
-      L('n', 'It smells of warm bread, and of something underneath the bread.', { cam: 'follow mote' }),
-      L('n', 'The shelves go back further than the street does.', { cam: 'look bakery_oven slow' }),
-      L('n', '{tk} {tk} {tk}', { cam: 'look bakery_oven push slow' }),
-      L('mote', 'Hettie must do a lot of business.', { cam: 'close mote' }),
-    ],
+    // ---- inside the houses. Every one is far too big for itself; nobody remarks on it.
     mote_bed: () => [
       L('n', 'Your bed. The quilt is folded exactly the way you like it.', {
         choices: [
@@ -461,7 +442,6 @@ export function createVillage(ctx) {
   // where you come out of a house: just outside its door, facing away from it
   const doorOut = (id) => { const h = houses[id], p = doorSpot(h, 1.7); return { x: p.x, z: p.z, yaw: h.rot }; };
   // the first time in each house, a few words about how big it is
-  const onEnter = (id) => { const seen = flags.seenRoom || (flags.seenRoom = {}); if (!seen[id] && SCRIPTS[`enter_${id}`]) { seen[id] = true; talk(`enter_${id}`); } };
   const act = (t) => (t.door ? ctx.enterRoom(t.door) : talk(t.id));
 
   // ---- talk button
@@ -597,7 +577,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, npcs, talk, sceneCam, doorOut, onEnter, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     collide: (pos, r) => collideBoxes(colliders, pos, r),
     get near() { return near; },
   };

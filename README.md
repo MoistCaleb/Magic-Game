@@ -47,6 +47,7 @@ See `DESIGN.md` for the story and the plan.
 - `world.js`: the open world. Terrain chunks with a painted ground shader (grass tufts, flowers, dirt road), that load around the camera, geography (crater, road, Ember Hollow), craters and lava, the mist mask, and saving terrain damage
 - `props.js`: trees, rocks, flowers and Ember Hollow's dead trees and crystals; instanced, seeded per chunk, destructible
 - `interiors.js` — house interiors (each its own room scene, far too big for its house)
+- `weather.js` — wind, gusts, rain, storms and ash per region; Mote's hat blows about and droops when he's soaked
 - `story.js`: Brambleford: cottages, the statue, villagers, Whiskers following you, talk prompts, and every line of dialogue
 - `characters.js`: chibi toon builders for Whiskers, villagers and cottages; box collisions; merging static meshes to keep draw calls low
 - `quests.js`: quests and stages, the journal, the compass, pocket items, and spell skills that level up by use

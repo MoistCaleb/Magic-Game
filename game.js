@@ -11,6 +11,7 @@ import { createQuests } from './quests.js';
 import { makeCreature, SPECIES, ROSTER } from './creatures.js';
 import { makeKit } from './characters.js';
 import { createInteriors } from './interiors.js';
+import { createWeather } from './weather.js';
 
 // =====================================================================
 //  CONFIG
@@ -86,9 +87,9 @@ const world = new World(scene);
 const terrain = world; // spells talk to the ground through this
 const groundAt = (x, z) => world.heightAt(x, z);
 // Remembered land: the crater around Brambleford, and the old road east until it fades into mist.
-const ROAD_KNOWN = (() => { for (let d = 0; d < ROAD_LENGTH; d++) { const p = roadPoint(d); if (Math.hypot(p.x, p.z) > 86) return d; } return ROAD_LENGTH; })();
-world.addArea(GEO.crater.x, GEO.crater.z, 80);
-const oldRoad = world.addRoad(GEO.road, 18, ROAD_KNOWN); // wide enough that the soft mist edge never closes over the middle
+const ROAD_KNOWN = (() => { for (let d = 0; d < ROAD_LENGTH; d++) { const p = roadPoint(d); if (Math.hypot(p.x, p.z) > GEO.crater.r + 36) return d; } return ROAD_LENGTH; })();
+world.addArea(GEO.crater.x, GEO.crater.z, GEO.crater.r + 24);
+const oldRoad = world.addRoad(GEO.road, 70, ROAD_KNOWN); // remembering the road brings back the land either side of it, not just a lane
 const emberArea = world.addArea(GEO.ember.x, GEO.ember.z, GEO.ember.r + 8, 0);
 world.stream(GEO.home.x, GEO.home.z, true);
 const TOON_GRAD = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);
@@ -149,7 +150,7 @@ const mist = (() => {
 // Glowing waystones line the old road; they light up as the road is remembered.
 const roadStones = (() => {
   const list = [];
-  for (let d = 2; d < ROAD_LENGTH; d += 5) for (const side of [-1, 1]) {
+  for (let d = 2; d < ROAD_LENGTH; d += 16) for (const side of [-1, 1]) { // sparse: a long road, a stone every so often
     const p = roadPoint(d); list.push({ d, x: p.x - p.dz * side * 3.6, z: p.z + p.dx * side * 3.6, s: 0 });
   }
   const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.5, 3.2) }), list.length);
@@ -354,7 +355,7 @@ const gLook = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 // the gameplay camera's director state (see the camera section of update)
 const cine = { yaw: 0, inYaw: 0, elev: 0.85, roll: 0, drift: 0, idleT: 0, runT: 0, idle: 0, travel: 0, fight: 0, lead: new THREE.Vector3(), pv: new THREE.Vector3(), est: null };
 // a new place: a wide, slow establishing shot over it
-const EST_AT = { crater: () => GEO.square, road: () => ({ x: GEO.road[3][0], z: GEO.road[3][1] }), ember: () => GEO.ember };
+const EST_AT = { crater: () => GEO.square, road: () => ({ x: GEO.road[7][0], z: GEO.road[7][1] }), wood: () => ({ x: GEO.road[11][0], z: GEO.road[11][1] }), ember: () => GEO.ember };
 function cineEstablish(reg) { const c = EST_AT[reg]?.(); if (c) cine.est = { x: c.x, z: c.z, t: 0, dur: 4.2, pan: Math.random() < 0.5 ? 0.09 : -0.09 }; }
 const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0, full: false };
 const juice = { shake: 0, hitstop: 0, hitstopCd: 0, timeScale: 1, slowmo: 0, fovKick: 0 };
@@ -1372,13 +1373,14 @@ function banner(html, dur = 2) { bannerEl.innerHTML = html; bannerT = dur; }
 // ---- regions and the roaming spawner
 const REGIONS = {
   crater: { name: 'BRAMBLEFORD CRATER', sub: 'home, sort of', threat: 1, cap: 5 },
-  road: { name: 'THE OLD ROAD', sub: 'it remembers footsteps', threat: 1.3, cap: 6 },
+  road: { name: 'THE WINDMOOR', sub: 'the old road remembers footsteps', threat: 1.3, cap: 6 },
+  wood: { name: 'THE DRIZZLEMERE', sub: 'it has been raining here for years', threat: 1.6, cap: 7 },
   ember: { name: 'EMBER HOLLOW', sub: 'still warm, after all this time', threat: 2, cap: 9 },
 };
 function regionAt(x, z) {
   if (Math.hypot(x - GEO.ember.x, z - GEO.ember.z) < GEO.ember.r + 6) return 'ember';
-  if (Math.hypot(x - GEO.crater.x, z - GEO.crater.z) < 76) return 'crater';
-  return 'road';
+  if (Math.hypot(x - GEO.crater.x, z - GEO.crater.z) < GEO.crater.r + 30) return 'crater';
+  return x > GEO.moorEnd ? 'wood' : 'road';
 }
 function spawnerUpdate(dt) {
   state.spawnT -= dt;
@@ -1426,14 +1428,15 @@ function revealEmberRoad() {
 }
 function updateReveal(dt) {
   if (!reveal) return;
-  const RT = 6, GT = 2.5;
+  const RT = 10, GT = 2.5;
   reveal.t += dt;
   const k = Math.min(1, reveal.t / RT), e = k * k * (3 - 2 * k);
   oldRoad.progress = reveal.from + (ROAD_LENGTH - reveal.from) * e;
   const tip = roadPoint(oldRoad.progress);
   if (reveal.t > RT) emberArea.grow = Math.min(1, (reveal.t - RT) / GT);
-  world.redrawMask();
-  if ((reveal.n = (reveal.n || 0) + 1) % 6 === 0) props.rebuild();
+  reveal.n = (reveal.n || 0) + 1;
+  if (reveal.n % 3 === 0 || reveal.t > RT + GT) world.redrawMask(); // the big mask is too dear to redraw every frame
+  if (reveal.n % 8 === 0) props.rebuild();
   const focus = reveal.t > RT ? { x: GEO.ember.x, z: GEO.ember.z } : tip;
   camFocus.p.set(focus.x, groundAt(focus.x, focus.z), focus.z); camFocus.h = 6; camFocus.hold = 0.6; camFocus.full = true;
   if (Math.random() < 0.8) P.burst(tmpV.set(tip.x, groundAt(tip.x, tip.z) + 0.5, tip.z), 3, 4, [[1.2, 1.5, 4], [2.2, 1.6, 4]], 0.3, 0.6, { up: 3 });
@@ -1485,7 +1488,7 @@ function enterRoom(id) {
     state.indoor = id; room.scene.add(wizard); renderPass.scene = room.scene;
     player.pos.copy(room.spawn); player.vel.set(0, 0, 0); player.facing = Math.PI; wizard.rotation.y = Math.PI;
     inCam.snap = true;
-  }, () => village.onEnter(id));
+  });
 }
 function exitRoom() {
   if (!state.indoor || state.mode !== 'play') return;
@@ -1499,7 +1502,8 @@ function exitRoom() {
 const FOG0 = new THREE.Color(0x3a3062), BG0 = new THREE.Color(0x2b2452), FOG_BUG = new THREE.Color(0x263a2e), BG_BUG = new THREE.Color(0x1c2a22);
 function applyCorruptionLook() {
   const k = (flags.corruption || 0) / 3 * 0.55; // the air turns greener and darker
-  scene.fog.color.copy(FOG0).lerp(FOG_BUG, k); scene.background.copy(BG0).lerp(BG_BUG, k);
+  lookFog.copy(FOG0).lerp(FOG_BUG, k); lookBg.copy(BG0).lerp(BG_BUG, k);
+  scene.fog.color.copy(lookFog); scene.background.copy(lookBg);
 }
 function setCorruption(n, preview = false) {
   flags.corruption = Math.max(0, Math.min(3, n));
@@ -1622,6 +1626,13 @@ addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 const perf = { on: false, frames: [] };
 let time = 0;
+// ---- weather: wind that tugs at the hat, rain that soaks it, ash over Ember Hollow
+const weather = createWeather({
+  scene, P, groundAt, getAudio: () => actx, noiseBuf,
+  onThunder: (near) => { hemi.intensity = near ? 4 : 2.4; if (near) { screenFlash('rgba(220,225,255,1)', 0.25); juice.shake = Math.max(juice.shake, 0.4); } },
+});
+const ROBE_DRY = new THREE.Color(0x4f55e0), ROBE_WET = new THREE.Color(0x2c2f8a), WX_FOG = new THREE.Color(0x3a4256), WX_BG = new THREE.Color(0x2a3040), WX_ASH = new THREE.Color(0x4a3634);
+const lookFog = new THREE.Color(0x3a3062), lookBg = new THREE.Color(0x2b2452);
 const camTarget = new THREE.Vector3();
 const ORB_IDLE = new THREE.Color(2, 3.5, 8);
 const want = new THREE.Vector3();
@@ -1698,13 +1709,37 @@ function update(dtReal) {
   // floppy hat + scarf: a spring that lags behind the body's motion
   const cy = Math.cos(wizard.rotation.y), sy = Math.sin(wizard.rotation.y);
   const lvx = player.vel.x * cy - player.vel.z * sy, lvz = player.vel.x * sy + player.vel.z * cy;
-  const tx = -lvz * 0.05 - hop * 0.15, tz = lvx * 0.05;
-  W.hatV.x += ((tx - W.hatX.x) * 70 - W.hatV.x * 7) * dt; W.hatV.y += ((tz - W.hatX.y) * 70 - W.hatV.y * 7) * dt;
+  // the air moving past him is the wind minus his own run; the hat leans with it and flutters in the gusts
+  const outdoors = !state.indoor, wS = outdoors ? weather.windS : 0, wet = weather.wet;
+  const wwx = weather.wind.x * wS * 11, wwz = weather.wind.y * wS * 11;
+  const lwx = wwx * cy - wwz * sy, lwz = wwx * sy + wwz * cy;
+  const flut = wS * wS * 0.09, gust = outdoors ? weather.gust : 0;
+  const tx = (lwz - lvz) * 0.05 * (1 - wet * 0.6) - hop * 0.15 + Math.sin(time * 13.7) * flut, tz = (lvx + lwx) * 0.05 * (1 - wet * 0.6) + Math.sin(time * 11.3 + 1) * flut;
+  const stiff = 70 * (1 - wet * 0.55); // a soaked hat is heavy and slow
+  W.hatV.x += ((tx - W.hatX.x) * stiff - W.hatV.x * 7) * dt; W.hatV.y += ((tz - W.hatX.y) * stiff - W.hatV.y * 7) * dt;
   W.hatX.x += W.hatV.x * dt; W.hatX.y += W.hatV.y * dt;
-  bendHat(-1.15 + W.hatX.x * 3.2 + Math.sin(time * 2) * 0.06, W.hatX.y * 3.2 + Math.sin(time * 1.7) * 0.06);
-  W.charm.rotation.y += dt * 2;
-  W.scarfTail.rotation.x = -0.25 - lvz * 0.06 + Math.sin(time * 6) * 0.08 * (0.3 + moving);
-  W.scarfTail.rotation.z = lvx * 0.05;
+  const idleSway = 1 - wet * 0.8;
+  bendHat(-1.15 - wet * 1.05 + W.hatX.x * 3.2 + Math.sin(time * 2) * 0.06 * idleSway, W.hatX.y * 3.2 + wet * 0.85 + Math.sin(time * 1.7) * 0.06 * idleSway); // soaked, it flops over to one side
+  // a big gust tries to take the hat: it lifts and tips, and he clamps it down with his free hand
+  W.hatLift = (W.hatLift || 0) + ((gust * (1 - wet * 0.7)) - (W.hatLift || 0)) * Math.min(1, dt * (gust > (W.hatLift || 0) ? 9 : 4));
+  const hl = W.hatLift, jig = Math.sin(time * 31) * 0.03 * hl;
+  W.hat.position.y = 0.36 + hl * 0.16 - wet * 0.05 + jig; W.hat.position.z = -0.1 + hl * 0.05;
+  W.hat.rotation.x = -0.32 + wet * 0.24 + Math.max(-0.4, Math.min(0.4, lwz * 0.03)) * hl + jig;
+  W.hat.rotation.z = Math.max(-0.4, Math.min(0.4, -lwx * 0.03)) * hl;
+  W.hat.scale.set(1 + wet * 0.06, 1 - wet * 0.14, 1 + wet * 0.06);
+  W.holdHat = (W.holdHat || 0) + ((hl > 0.25 && player.castAnim <= 0 ? 1 : 0) - (W.holdHat || 0)) * Math.min(1, dt * 10);
+  if (W.holdHat > 0.01) { const k = W.holdHat; W.hands[0].position.x = -0.46 + k * 0.2; W.hands[0].position.y = 0.5 + k * 1.28; W.hands[0].position.z = W.hands[0].position.z * (1 - k) + 0.12 * k; }
+  else { W.hands[0].position.x = -0.46; W.hands[0].position.y = 0.5; }
+  W.charm.rotation.y += dt * (2 + wS * 6);
+  const scarfFlap = Math.sin(time * (6 + wS * 14)) * (0.08 * (0.3 + moving) + wS * 0.22) * (1 - wet * 0.6);
+  W.scarfTail.rotation.x = -0.25 - (lvz - lwz) * 0.06 * (1 - wet * 0.5) + scarfFlap + wet * 0.25;
+  W.scarfTail.rotation.z = (lvx + lwx) * 0.05 + Math.sin(time * 9.1) * wS * 0.12;
+  robeMat.color.copy(ROBE_DRY).lerp(ROBE_WET, wet);
+  // drips off the brim
+  if (wet > 0.25 && outdoors && Math.random() < dt * wet * 7) {
+    const a = Math.random() * 6.28; W.hat.getWorldPosition(tmpV);
+    P.spawn(tmpV.x + Math.cos(a) * 0.95, tmpV.y - 0.05, tmpV.z + Math.sin(a) * 0.95, 0, -0.5, 0, 0.14, 0.19, 0.3, 0.06, 0.6, { grav: 18, drag: 0 });
+  }
   W.staffStar.rotation.y += dt * (1.5 + ca * 12);
   // face: blink, happy ^ ^ after a wave, > < when hurt, "o" mouth when casting
   W.blinkT -= dt; W.happy -= dt;
@@ -1712,7 +1747,7 @@ function update(dtReal) {
   const blink = W.blinkT < 0 ? 0.1 : 1;
   const hurt = player.flash > 0 || player.dead, happy = W.happy > 0 && !hurt;
   for (let i = 0; i < 2; i++) {
-    W.eyes[i].visible = !hurt && !happy; W.eyes[i].scale.y = blink;
+    W.eyes[i].visible = !hurt && !happy; W.eyes[i].scale.y = blink * (1 - weather.wet * 0.3);
     W.arcs[i].visible = hurt || happy;
     W.arcs[i].rotation.z = hurt ? (i ? Math.PI / 2 : -Math.PI / 2) : 0;
   }
@@ -1886,7 +1921,9 @@ function update(dtReal) {
     if (l.userData.t > 0) { l.userData.t -= dt; l.intensity = l.userData.peak * Math.max(0, l.userData.t / l.userData.dur); }
     else l.intensity = 0;
   }
-  hemi.intensity += (1.0 - hemi.intensity) * Math.min(1, dt * 6);
+  weather.update(dt, { region: state.region || 'crater', indoor: !!state.indoor, cam: camera.position, player: player.pos, playing: state.mode === 'play' });
+  hemi.intensity += ((1.0 - weather.gloom * 0.3) - hemi.intensity) * Math.min(1, dt * 6);
+  moon.intensity = 2.2 * (1 - weather.gloom * 0.55);
   if (!state.indoor) world.update(dt, time, camTarget.x, camTarget.z); // stream terrain around what the camera looks at
   stars.position.set(camera.position.x, 0, camera.position.z);
   mistSea.position.x = camera.position.x; mistSea.position.z = camera.position.z;
@@ -1964,7 +2001,8 @@ function update(dtReal) {
   camTarget.y += (fy - camTarget.y) * cl * 0.6;
   const cd = (camDist + extra + (window.__game?.camZoom || 0)) * 1.09, lift = camFocus.w * camFocus.h * 0.3;
   cine.elev += (elev - cine.elev) * Math.min(1, dtReal * 1.5);
-  scene.fog.density = 0.02 * camDist * 1.09 / cd; // thin the fog as the camera pulls back
+  scene.fog.density = 0.02 * camDist * 1.09 / cd * (1 + weather.gloom * 0.7); // thin the fog as the camera pulls back; rain closes it in
+  { const wx = weather.ash > weather.rain ? WX_ASH : WX_FOG; scene.fog.color.copy(lookFog).lerp(wx, weather.gloom * 0.6); scene.background.copy(lookBg).lerp(WX_BG, weather.gloom * 0.6); }
   const ce = Math.cos(cine.elev), se = Math.sin(cine.elev), syw = Math.sin(cine.yaw), cyw = Math.cos(cine.yaw);
   camera.position.set(camTarget.x + syw * ce * cd, camTarget.y + se * cd, camTarget.z + cyw * ce * cd);
   // don't let a low camera dip into a hillside
@@ -2162,4 +2200,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };

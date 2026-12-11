@@ -19,10 +19,10 @@ export const CHUNK = 48;         // metres per chunk side
 const SEG = 64;                  // grid cells per chunk side (0.75 m cells)
 const N = SEG + 1;
 const CELL = CHUNK / SEG;
-export const WORLD_HALF = 240;   // the world spans -240..240 on x and z
+export const WORLD_HALF = 600;   // the world spans -600..600 on x and z
 const MIN_H = -24, MAX_H = 30;
 const LOAD_R = 78;               // chunks within this distance of the player get a mesh
-const MASK_RES = 256, MASK_HALF = 256; // known-land mask covers -256..256 m
+const MASK_RES = 512, MASK_HALF = 608; // known-land mask covers -608..608 m
 
 // ---------------------------------------------------------------------------
 // Noise
@@ -42,10 +42,13 @@ export function rand(seed) { let s = seed >>> 0; return () => { s = Math.imul(s 
 // east over the rim to Ember Hollow.
 // ---------------------------------------------------------------------------
 export const GEO = {
-  crater: { x: 0, z: 0, r: 60 },
+  crater: { x: 0, z: 0, r: 120 },   // a wide meadow bowl; the village is a small knot at its centre
   home: { x: 4, z: 8 },
-  road: [[12, 4], [24, 0], [44, -6], [64, -6], [84, -2], [104, 6], [124, 10], [142, 8]],
-  ember: { x: 156, z: 8, r: 38 },
+  // the old road: out of the crater, a long way over the Windmoor, down through the Drizzlemere, to Ember Hollow
+  road: [[12, 4], [34, -2], [62, -14], [96, -20], [130, -12], [160, -2], [190, 8], [225, 18], [262, 16], [300, 4],
+    [338, -6], [376, 0], [410, 14], [440, 24], [462, 28]],
+  ember: { x: 500, z: 28, r: 55 },
+  moorEnd: 300,                      // x where the open moor gives way to the wet woods
   // Brambleford: cottages around a little square with the statue
   square: { x: -3, z: 8, r: 6 },
   houses: [
@@ -100,18 +103,22 @@ function padLevel(p) { // average unflattened height over the pad
 export function baseGround(x, z) {
   const r = Math.hypot(x - GEO.crater.x, z - GEO.crater.z);
   const n1 = fbm(x * 0.03, z * 0.03), n2 = fbm(x * 0.09 + 31, z * 0.09 - 17, 3);
-  const bowl = -3.2 * Math.max(0, 1 - (r / 62) ** 2);
-  const plateau = 3.5 * smooth(58, 86, r);
-  const ridge = (7 + 3 * n1) * Math.exp(-(((r - 70) / 11) ** 2));
+  const R = GEO.crater.r;
+  const bowl = -3.2 * Math.max(0, 1 - (r / (R * 1.03)) ** 2);
+  const plateau = 3.5 * smooth(R * 0.97, R * 1.43, r);
+  const ridge = (9 + 4 * n1) * Math.exp(-(((r - R * 1.17) / 15) ** 2));
+  // big slow swells: gentle in the outer meadow, rolling hills on the moor, fading out by the village
+  const swell = fbm(x * 0.007 - 13, z * 0.007 + 29, 3), out = smooth(R * 0.95, R * 1.6, r);
+  const hills = swell * (2.2 * smooth(30, R * 0.8, r) + 7.5 * out) + Math.max(0, fbm(x * 0.016 + 7, z * 0.016 - 3, 2)) * 5 * out;
   const ri = roadInfo(x, z);
-  const cut = Math.exp(-((ri.d / 11) ** 2));          // the road cuts a pass through the rim
-  let h = bowl + plateau + ridge * (1 - 0.85 * cut) + n1 * (r < 60 ? 1.1 : 2.6) + n2 * 0.35;
+  const cut = Math.exp(-((ri.d / 13) ** 2));          // the road cuts a pass through the rim
+  let h = bowl + plateau + hills + ridge * (1 - 0.85 * cut) + n1 * (1.1 + 1.5 * smooth(R * 0.9, R * 1.1, r)) + n2 * 0.35;
   // Ember Hollow: a scorched bowl beyond the rim
   const er = Math.hypot(x - GEO.ember.x, z - GEO.ember.z), emb = smooth(GEO.ember.r + 10, GEO.ember.r - 6, er);
-  h += emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) + n2 * 1.2 - plateau * 0.6);
+  h += emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) + n2 * 1.2 - plateau * 0.6 - hills * 0.9); // the hollow keeps its own floor, above the mist
   // flatten the road bed
   const bed = Math.exp(-((ri.d / 3.2) ** 2));
-  const roadH = bowl + plateau + n1 * 0.6 + emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) - plateau * 0.6);
+  const roadH = bowl + plateau + hills * 0.8 * (1 - emb) + n1 * 0.6 + emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) - plateau * 0.6);
   h += (roadH - h) * bed * 0.85;
   // village pads: flatten towards a fixed level (the bowl's floor around the square)
   let pw = 0, ph = 0, pm = 0; // blend overlapping pads by weight so neither cuts into the other
