@@ -301,13 +301,21 @@ export function createSidePlaces(ctx) {
   colliders.push({ x: bc.x, z: bc.z, rot: 0, hw: 0.6, hd: 0.25 });
   let guard = null;
   S('shrine', bc, 1.2);
-  ctx.addTarget({ id: 'shrine', at: () => V(bc.x, bc.y, bc.z + 1), r: 1.8, label: 'READ', when: () => !!flags.brambleDone && !flags.brambleRead });
+  ctx.addTarget({ id: 'shrine', at: () => V(bc.x, bc.y, bc.z + 1), r: 1.8, label: 'READ', when: () => !!flags.brambleDone && !flags.brambleRead, run: () => ctx.talk('shrine', () => {
+    ctx.trace({ title: 'A MOUNTAIN', rune: 'mountain', color: '#e6c48f' }, () => { ctx.learnSpell?.('earth'); ctx.talk('shrineEnd'); });
+  }) });
   scripts.shrine = () => [
     L('n', 'A stone tablet in the middle of the clearing, a rune cut into it, deep and careful.', { cam: 'look shrine push' }),
     L('n', 'Under the rune, a line of writing. The handwriting is yours.', { slow: true }),
     L('n', '"For later."'),
     L('n', 'You trace the rune with a finger, and something in your chest gets a little bigger.', { act: () => { flags.brambleRead = true; player.maxMp += 10; player.mp = player.maxMp; quests.notify('MAX MANA +10', 'A rune tablet', '#c8b0ff'); } }),
     L('mote', "Who leaves things for later in the middle of a wood?"),
+    L('n', 'The rune is a mountain. Your finger is already moving.'),
+  ];
+  scripts.shrineEnd = () => [
+    L('n', 'The ground under your feet hums, a long way down, like something very big turning over in its sleep.'),
+    L('mote', 'Oh. Oh, I like that one.'),
+    L('n', 'Whiskers has climbed onto the tablet and is pretending this was its idea.'),
   ];
 
   // ---- per frame

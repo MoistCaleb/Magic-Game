@@ -28,6 +28,7 @@ const SPELLS = {
   fireball: { label: 'FIREBALL',        cost: 20, color: '#ffb347', glow: '#ff4500', icon: 'M13 3 L23 21 L3 21 Z' }, // a triangle: the old sign for fire
   nova:     { label: 'FROST NOVA',      cost: 28, color: '#c9f6ff', glow: '#3fd7ff', icon: 'M13 3 A10 10 0 1 1 12.9 3' },
   chain:    { label: 'CHAIN LIGHTNING', cost: 32, color: '#f4eaff', glow: '#b05cff', icon: 'M4 4 L22 4 L4 22 L22 22' },
+  earth:    { label: 'STONE SPIKES',    cost: 24, color: '#e6c48f', glow: '#9a5a22', icon: 'M3 21 L13 4 L23 21' }, // a mountain
   meteor:   { label: 'METEOR STORM',    cost: 60, color: '#ff8c5a', glow: '#ff1e00', icon: STAR_ICON },
   ult:      { label: 'SINGULARITY',     cost: 0, ult: true, color: '#ffd0a0', glow: '#ff5a1a', icon: SPIRAL_ICON },
 };
@@ -657,6 +658,39 @@ function chargeUlt(amt) {
 
 // which spell school a hit belongs to (by its particle palette); the ultimate and lava have none
 const SCHOOL_OF = new Map([[PAL.arcane, 'arcane'], [PAL.fire, 'fire'], [PAL.ice, 'frost'], [PAL.bolt, 'storm']]);
+
+// ---- Combos: cast one spell, then another inside the window, and the first one's element
+// rides on everything the second one hits. Any two different spells combine.
+const COMBO_WINDOW = 2.6;
+const ELEM = { bolt: 'arcane', fireball: 'fire', nova: 'frost', chain: 'storm', meteor: 'star', earth: 'stone' };
+const ELEM_ADJ = { arcane: 'ARCANE', fire: 'SEARING', frost: 'FROZEN', storm: 'STORM', star: 'STARFALL', stone: 'STONE' };
+const ELEM_PAL = { arcane: PAL.arcane, fire: PAL.fire, frost: PAL.ice, storm: PAL.bolt, star: PAL.void, stone: PAL.dust };
+let primed = null, infuse = null, riding = false;
+const clockNow = () => performance.now() / 1000;
+function comboRider(e, amt) {
+  if (!infuse || clockNow() > infuse.until || riding || e.dead || e.riderCd > clockNow()) return;
+  e.riderCd = clockNow() + 0.35; riding = true;
+  const p = e.pos, el = infuse.el, pal = ELEM_PAL[el];
+  P.burst(tmpV.set(p.x, p.y + 0.8, p.z), 30, 7, pal, 0.45, 0.5, { up: 1.2 });
+  if (el === 'fire') { e.burn = 3; e.burnT = 0.5; }
+  else if (el === 'frost') e.frozen = Math.max(e.frozen || 0, 1.6);
+  else if (el === 'stone') { e.slow = Math.max(e.slow || 0, 2.5); throwDebris(p, 4, 5, 0.3, false); e.vel.multiplyScalar(0.2); }
+  else if (el === 'storm') {
+    const hit = new Set([e]);
+    for (let k = 0; k < 2; k++) {
+      const o = nearestEnemy(p, 7, hit); if (!o) break; hit.add(o);
+      for (let i = 0; i <= 10; i++) { const t = i / 10; P.spawn(p.x + (o.pos.x - p.x) * t + (Math.random() - .5) * .4, 1 + Math.random() * .4, p.z + (o.pos.z - p.z) * t + (Math.random() - .5) * .4, 0, 0, 0, 3.5, 3.5, 5, 0.4, 0.25); }
+      damage(o, amt * 0.45, { pal: PAL.bolt, numColor: '#e9d8ff', noUlt: true });
+    }
+  } else if (el === 'arcane') {
+    for (const o of enemies) if (o !== e && !o.dead && o.pos.distanceTo(p) < 3) damage(o, amt * 0.35, { knock: 8, from: p, pal: PAL.arcane, numColor: '#9fdcff', noUlt: true });
+    shockwave(p, 3, new THREE.Color(1.2, 2.2, 5), 0.3);
+  } else if (el === 'star') {
+    for (const o of enemies) if (!o.dead && o.pos.distanceTo(p) < 2.6) damage(o, amt * 0.4, { knock: 10, from: p, pal: PAL.void, numColor: '#d9a8ff', noUlt: true });
+    flashSphere(tmpV.set(p.x, p.y + 0.6, p.z), 1.4, new THREE.Color(2.4, 0.8, 4), 0.2);
+  }
+  riding = false;
+}
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
   if (e.mod === 'armored') amt *= 0.6;
@@ -664,7 +698,10 @@ function damage(e, amt, opts = {}) {
   const school = opts.noUlt ? null : SCHOOL_OF.get(opts.pal);
   amt *= quests.skillMult(school); quests.addSkillXp(school, amt);
   if (e.frozen > 0) amt *= 1.25; // shatter bonus
+  const infused = infuse && !riding && clockNow() < infuse.until;
+  if (infused) amt *= 1.3;
   e.hp -= amt; e.flash = 0.09;
+  if (infused) comboRider(e, amt);
   if (!opts.noUlt && !player.dead) chargeUlt(amt);
   const c = opts.numColor || '#fff';
   popNumber(e.pos, Math.round(amt), c, amt >= 60);
@@ -1272,14 +1309,44 @@ function singularityImpact(p) {
 
 // Mote starts with the bolt. The rest come back as he remembers them: fireball with the glimmer shard,
 // frost at the lava's edge, and the Singularity in the middle of the fight with Kindle.
-const SPELL_HOW = { fireball: 'draw a triangle', nova: 'draw a circle', ult: 'draw a spiral', chain: 'draw a zigzag', meteor: 'draw a star' };
+const SPELL_HOW = { earth: 'draw a mountain', fireball: 'draw a triangle', nova: 'draw a circle', ult: 'draw a spiral', chain: 'draw a zigzag', meteor: 'draw a star' };
 function knows(k) { return k === 'bolt' || (flags.spells || []).includes(k); }
 function learnSpell(k, quiet) {
   if (knows(k)) return;
   (flags.spells ||= []).push(k);
   if (!quiet) quests.notify('SPELL REMEMBERED', `${SPELLS[k].label.replace(/^\w/, c => c)}: ${SPELL_HOW[k] || ''}`, SPELLS[k].color);
 }
-const CASTS = { bolt: castBolt, fireball: castFireball, nova: castNova, chain: castChain, meteor: castMeteor, ult: castSingularity };
+// Stone Spikes: a line of rock bursts up out of the ground toward the nearest enemy.
+const earthMat = new THREE.MeshToonMaterial({ color: 0x9a7a5a, gradientMap: TOON_GRAD });
+function castEarth() {
+  const target = nearestEnemy(player.pos, 18);
+  const dir = target ? new THREE.Vector3().subVectors(target.pos, player.pos).setY(0).normalize() : new THREE.Vector3(Math.sin(player.facing), 0, Math.cos(player.facing));
+  faceTowards(dir);
+  const N = 9, STEP = 1.5, GAP = 0.06, hitSet = new Set();
+  for (let i = 0; i < N; i++) {
+    const at = player.pos.clone().addScaledVector(dir, 1.6 + i * STEP).add(new THREE.Vector3((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6));
+    const gy = groundAt(at.x, at.z), sc = 0.42 + i * 0.03 + Math.random() * 0.15;
+    const spike = new THREE.Mesh(spikeGeo, earthMat); spike.castShadow = true;
+    spike.rotation.set((Math.random() - .5) * .5, Math.random() * 3, (Math.random() - .5) * .5);
+    const t0 = i * GAP / 1.4; let popped = false;
+    addFx(spike, 1.4, (fx, k) => {
+      const u = (k - t0) / 0.12;
+      if (u < 0) { spike.visible = false; return; }
+      spike.visible = true;
+      const up = k < 0.75 ? Math.min(1, u) : 1 - (k - 0.75) / 0.25;
+      spike.scale.set(sc, sc * up, sc); spike.position.set(at.x, gy - 1.2 * sc + 1.1 * sc * up, at.z);
+      if (!popped) {
+        popped = true;
+        for (const e of enemies) if (!e.dead && !hitSet.has(e) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) < 1.3 + e.radius) { hitSet.add(e); e.slow = Math.max(e.slow || 0, 1.2); damage(e, 30, { knock: 7, from: player.pos, numColor: '#e6c48f', pal: PAL.dust }); }
+        throwDebris(at, 2, 5, 0.28, false); terrain.deform(at.x, at.z, 0.9, 0.12, {});
+        P.burst(tmpV.set(at.x, gy + 0.3, at.z), 18, 5, PAL.dust, 0.5, 0.5, { up: 1.5, grav: 10 });
+        if (i % 3 === 0) { shake(0.08); sfx('hit'); }
+      }
+    }, () => scene.remove(spike));
+  }
+}
+
+const CASTS = { earth: castEarth, bolt: castBolt, fireball: castFireball, nova: castNova, chain: castChain, meteor: castMeteor, ult: castSingularity };
 
 // =====================================================================
 //  INPUT: joystick + rune drawing
@@ -1388,7 +1455,17 @@ function finishStroke(cancelled) {
   }
   player.mp -= spell.cost;
   fading.push({ pts, t: 0, color: spell.color, glow: spell.glow, cast: true });
-  showCastName(spell.label, spell.color, spell.glow);
+  const nowC = clockNow();
+  const combo = primed && primed.k !== res.name && nowC - primed.t < COMBO_WINDOW ? primed.k : null;
+  if (combo) {
+    const el = ELEM[combo]; infuse = { el, until: nowC + 2.8 }; primed = null;
+    const c = SPELLS[combo];
+    showCastName(`${ELEM_ADJ[el]} ${spell.label.split(' ').pop()}!`, c.color, c.glow);
+    P.burst(tipWorld(), 60, 9, ELEM_PAL[el], 0.5, 0.5, { up: 1 });
+    flashLight(tipWorld(), new THREE.Color(c.glow).getHex(), 40, 0.3);
+    shake(0.15); sfx('fireball');
+    if (!flags.comboSeen) { flags.comboSeen = true; quests.notify('COMBO', 'two spells, one after the other', c.color); }
+  } else { primed = { k: res.name, t: nowC }; showCastName(spell.label, spell.color, spell.glow); }
   orbMat.color.set(spell.glow).multiplyScalar(6);
   staffLight.color.set(spell.glow); staffLight.intensity = 60;
   if (res.name === 'bolt') {
@@ -1541,7 +1618,7 @@ const tracer = createTrace({ state, stopInput, sfx });
 const side = createSidePlaces({
   scene, K: EK, groundAt, player, state, flags, quests, P, GEO, L: village.L, colliders: village.colliders, addTarget: village.addTarget,
   talk: (id, after) => village.talk(id, after), trace: tracer.trace, heal: healPlayer, saveGame: () => saveGame(), sfx, wizard,
-  spawn: (t, x, z, o) => makeEnemy(t, x, z, o), banner: (h, d) => banner(h, d),
+  spawn: (t, x, z, o) => makeEnemy(t, x, z, o), banner: (h, d) => banner(h, d), learnSpell: (k) => learnSpell(k),
 });
 Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id) || side.subject(id), ember, scripts: { ...road.scripts, ...side.scripts }, partner: { ...road.partner, ...side.partner }, portraits: road.portraits, npcs: road.talkers });
 Object.assign(village.cast, road.castAdd);
@@ -1932,6 +2009,7 @@ function update(dtReal) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (e.dead) { enemies.splice(i, 1); continue; }
+    if (e.burn > 0) { e.burn -= dt; e.burnT -= dt; if (e.burnT <= 0) { e.burnT = 0.5; riding = true; damage(e, 7, { noUlt: true, numColor: '#ff9a3a' }); riding = false; P.burst(tmpV.set(e.pos.x, e.pos.y + 0.8, e.pos.z), 10, 3, PAL.fire, 0.4, 0.4, { up: 2 }); if (e.dead) continue; } }
     if (e.boss) { e.hitCd -= dt; e.boss.tick(e, dt, time); continue; }
     e.spawnT = Math.min(1, e.spawnT + dt * 4);
     e.frozen -= dt; e.slow -= dt; e.flash -= dt; e.hitCd -= dt;
@@ -2325,4 +2403,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
