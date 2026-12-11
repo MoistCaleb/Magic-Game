@@ -174,6 +174,34 @@ const mist = (() => {
   };
 })();
 
+// A beacon over wherever the tracked quest points: a soft golden shaft and a turning diamond.
+const questBeacon = (() => {
+  const g = new THREE.Group(); scene.add(g);
+  const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.2, 0.45), transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const beamGeo = new THREE.CylinderGeometry(0.22, 0.55, 14, 10, 1, true); beamGeo.translate(0, 7, 0);
+  { const c = beamGeo.attributes.position; const col = new Float32Array(c.count * 3); for (let i = 0; i < c.count; i++) { const k = 1 - c.getY(i) / 14; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k * k; } beamGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); beamMat.vertexColors = true; }
+  const beam = new THREE.Mesh(beamGeo, beamMat); beam.userData.noCast = true; g.add(beam);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.9, 0.6) })); gem.scale.y = 1.5; g.add(gem);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 1.5, 0.5), transparent: true, opacity: 0.6, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring);
+  let a = 0, last = null;
+  return {
+    update(dt, time, at) {
+      const near = at && Math.hypot(at.x - player.pos.x, at.z - player.pos.z) < 4.5;
+      const want = at && !near && state.mode !== 'title' && !state.indoor ? 1 : 0;
+      if (at && (!last || Math.hypot(at.x - last.x, at.z - last.z) > 8)) a = Math.min(a, 0.01); // a new target: fade in fresh rather than slide
+      a += (want - a) * Math.min(1, dt * 4);
+      g.visible = a > 0.02;
+      if (!g.visible || !at) return;
+      last = { x: at.x, z: at.z };
+      const y = groundAt(at.x, at.z);
+      g.position.set(at.x, y, at.z);
+      beamMat.opacity = 0.32 * a; ring.material.opacity = 0.6 * a * (0.6 + 0.4 * Math.sin(time * 3));
+      gem.position.y = 2.4 + Math.sin(time * 2) * 0.18; gem.rotation.y = time * 1.6; gem.scale.setScalar(a).y *= 1.5;
+      ring.position.y = 0.06; ring.scale.setScalar(1 + 0.15 * Math.sin(time * 3));
+    },
+  };
+})();
+
 // Glowing waystones line the old road; they light up as the road is remembered.
 const roadStones = (() => {
   const list = [];
@@ -184,10 +212,10 @@ const roadStones = (() => {
   mesh.frustumCulled = false; scene.add(mesh);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
   return {
-    update(dt, progress, time) {
+    update(dt, progress, time, on = true) {
       list.forEach((st, i) => {
-        const want = st.d <= progress ? 1 : 0;
-        if (want && st.s < 1 && st.s === 0) P.burst(v.set(st.x, groundAt(st.x, st.z) + 0.4, st.z), 8, 3, [[1.2, 1.6, 4], [2, 2, 4]], 0.3, 0.5, { up: 2 });
+        const want = on && st.d <= progress ? 1 : 0;
+        if (want && st.s === 0 && progress < ROAD_LENGTH) P.burst(v.set(st.x, groundAt(st.x, st.z) + 0.4, st.z), 8, 3, [[1.2, 1.6, 4], [2, 2, 4]], 0.3, 0.5, { up: 2 });
         st.s += (want - st.s) * Math.min(1, dt * 6); if (Math.abs(st.s - want) < 0.01) st.s = want;
         const bob = Math.sin(time * 2 + i) * 0.08;
         m4.compose(v.set(st.x, groundAt(st.x, st.z) + 0.35 + bob, st.z), q, sc.setScalar(st.s * (1 + 0.15 * Math.sin(time * 3 + i))));
@@ -1987,7 +2015,11 @@ function update(dtReal) {
   quests.update(dtReal);
   if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
-  roadStones.update(dt, oldRoad.progress, time);
+  // the waystones guide you along the old road only while that's the quest you're following;
+  // any other tracked quest gets a beacon standing over where it wants you to go
+  const roadGuide = reveal || (flags.tracked === 'glimmer' && quests.stage('glimmer') >= 20 && quests.stage('glimmer') < 40);
+  roadStones.update(dt, oldRoad.progress, time, !!roadGuide);
+  questBeacon.update(dt, time, roadGuide ? null : quests.trackedAt());
   mist.update(player.pos.x, player.pos.z);
   state.comboT -= dt; if (state.comboT <= 0) state.combo = 0;
 

@@ -155,7 +155,7 @@ export function createQuests(ctx) {
     if (q) { flags.tracked = q.dataset.q; renderJournal(); return; }
     if (e.target.closest('.jclose') || e.target === jour) closeJournal();
   });
-  let prevMode = null;
+  let prevMode = null, trackedAt = null;
   function openJournal() {
     if (ctx.state.mode !== 'play') return;
     prevMode = ctx.state.mode; ctx.state.mode = 'journal'; ctx.stopInput();
@@ -222,6 +222,7 @@ export function createQuests(ctx) {
     for (const [e, a] of cardEls) { const d = Math.atan2(Math.sin(a), Math.cos(a)); e.style.transform = `translateX(${(d / (Math.PI / 2)) * W}px)`; e.style.opacity = Math.abs(d) > Math.PI / 2 + 0.2 ? 0 : 1; }
     const tq = flags.tracked && QUESTS[flags.tracked], st = tq && tq.stages[Q()[flags.tracked]];
     const mkId = st && (typeof st.marker === 'function' ? st.marker(flags) : st.marker), mk = mkId && ctx.markers[mkId]?.();
+    trackedAt = mk || null;
     comp.classList.toggle('hidden', ctx.state.mode === 'title');
     if (mk) {
       const dx = mk.x - ctx.player.pos.x, dz = mk.z - ctx.player.pos.z, dist = Math.hypot(dx, dz);
@@ -232,5 +233,5 @@ export function createQuests(ctx) {
     } else { pin.style.opacity = 0; distEl.textContent = ''; }
   }
 
-  return { stage, setStage, give, take, has, skillMult, addSkillXp, update, notify, openJournal, closeJournal };
+  return { trackedAt: () => trackedAt, stage, setStage, give, take, has, skillMult, addSkillXp, update, notify, openJournal, closeJournal };
 }
