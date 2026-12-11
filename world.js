@@ -21,6 +21,9 @@ const N = SEG + 1;
 const CELL = CHUNK / SEG;
 export const WORLD_HALF = 960;   // the world spans -960..960 on x and z
 const MIN_H = -24, MAX_H = 30;
+// how deep spells may dig: a few metres, and never down through the sea of mist under the world (it sits at -7)
+const DIG_MAX = 5, MIST_TOP = -6.3;
+const digFloor = (base) => Math.max(MIN_H, Math.min(base, Math.max(base - DIG_MAX, MIST_TOP)));
 const LOAD_R = 78;               // chunks within this distance of the player get a mesh
 const MASK_RES = 512, MASK_HALF = 968; // known-land mask covers -968..968 m
 
@@ -251,10 +254,10 @@ class Chunk {
       for (let i = i0; i <= i1; i++) {
         const px = this.x0 + i * CELL, dist = Math.sqrt((px - x) ** 2 + (pz - z) ** 2), d = dist / r, k = j * N + i;
         let dh = 0;
-        if (d < 1.6 && padProtect(px, pz) < 1) { const k2 = padProtect(px, pz); if (k2 <= 0) continue; if (d < 1) { const q = 1 - d * d; dh -= depth * q * q * k2; } if (dh) this.h[k] = Math.max(MIN_H, Math.min(MAX_H, this.h[k] + dh)); continue; }
+        if (d < 1.6 && padProtect(px, pz) < 1) { const k2 = padProtect(px, pz); if (k2 <= 0) continue; if (d < 1) { const q = 1 - d * d; dh -= depth * q * q * k2; } if (dh) this.h[k] = Math.max(digFloor(this.base[k]), Math.min(MAX_H, this.h[k] + dh)); continue; }
         if (d < 1) { const q = 1 - d * d; dh -= depth * q * q; }
         if (rim && d > 0.55 && d < 1.6) dh += rim * Math.exp(-((d - 1.05) ** 2) / 0.05);
-        if (dh) this.h[k] = Math.max(MIN_H, Math.min(MAX_H, this.h[k] + dh));
+        if (dh) this.h[k] = Math.max(digFloor(this.base[k]), Math.min(MAX_H, this.h[k] + dh));
         if (heat && dist < heatR) { const v = heat * (1 - (dist / heatR) ** 2); if (v > this.heat[k]) this.heat[k] = v; }
         if (scorch && dist < r * 1.3) { const v = scorch * (1 - (dist / (r * 1.3)) ** 4); this.scorch[k] = Math.min(1, this.scorch[k] + v); }
       }
@@ -570,7 +573,7 @@ export class World {
     for (const key in data || {}) {
       const [cx, cz] = key.split(',').map(Number), c = this.chunk(cx, cz); if (!c) continue;
       const d = new Int16Array(unb64(data[key][0]).buffer), s = unb64(data[key][1]);
-      for (let k = 0; k < N * N; k++) { c.h[k] = c.base[k] + d[k] / 100; c.scorch[k] = s[k] / 255; }
+      for (let k = 0; k < N * N; k++) { c.h[k] = Math.max(digFloor(c.base[k]), c.base[k] + d[k] / 100); c.scorch[k] = s[k] / 255; } // (old saves could be dug through the mist)
       c.damaged = true;
       if (c.mesh) { c.dirty0 = 0; c.dirty1 = SEG; }
     }

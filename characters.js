@@ -61,9 +61,20 @@ export function makeMantis(K) {
   const bell = K.mesh(new THREE.SphereGeometry(0.065, 12, 8), gold, 0, 1.21, 0.25); body.add(bell);
   bell.add(K.mesh(new THREE.BoxGeometry(0.1, 0.012, 0.03), K.basic(0x5a3b10), 0, -0.02, 0.05, false));
   // raptorial arms, folded in prayer (pivot at the shoulder)
+  // held under the chin, not over the face: the upper arm hangs forward, the big spiky forearm folds up
+  // in front of the chest, and the little hooked hand tucks back down against it
   const arms = [-1, 1].map(s => {
-    const a = new THREE.Group(); a.position.set(0.1 * s, 1.22, 0.2); body.add(a);
-    a.add(K.limb(V(0, 0, 0), V(0.03 * s, -0.1, 0.3), 0.055, green), K.limb(V(0.03 * s, -0.1, 0.3), V(0.02 * s, 0.14, 0.2), 0.04, pale));
+    const a = new THREE.Group(); a.position.set(0.09 * s, 1.13, 0.17); body.add(a);
+    const elbow = V(0.05 * s, -0.2, 0.12), wrist = V(0.035 * s, -0.04, 0.3), hand = V(0.03 * s, -0.19, 0.25);
+    a.add(K.mesh(new THREE.SphereGeometry(0.05, 8, 6), green));
+    a.add(K.limb(V(0, 0, 0), elbow, 0.04, green));
+    const fore = K.limb(elbow, wrist, 0.052, green); a.add(fore);
+    for (let i = 1; i <= 3; i++) { // three soft spikes along the inside of the forearm
+      const p = elbow.clone().lerp(wrist, i / 4.2), sp = K.mesh(new THREE.ConeGeometry(0.02, 0.07, 6), pale, p.x, p.y - 0.03, p.z - 0.03, false);
+      sp.rotation.x = Math.PI * 0.8; a.add(sp);
+    }
+    a.add(K.limb(wrist, hand, 0.03, pale));
+    const hook = K.mesh(new THREE.ConeGeometry(0.022, 0.07, 6), pale, hand.x, hand.y - 0.02, hand.z - 0.03, false); hook.rotation.x = Math.PI * 0.75; a.add(hook);
     return a;
   });
   // the head: a big soft triangle with huge eyes
