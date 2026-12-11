@@ -125,24 +125,47 @@ export function recognize(raw) {
   if (L < 35) return null;
   const a = raw[0], b = raw[raw.length - 1];
   const straight = Math.hypot(b.x - a.x, b.y - a.y) / L;
-  if (straight > 0.82) return { name: 'bolt', dir: { x: (b.x - a.x), y: (b.y - a.y) } };
+  if (straight > 0.82) return { name: 'bolt', q: (1 - straight) / 0.18, dir: { x: (b.x - a.x), y: (b.y - a.y) } };
   const n = normalize(raw);
   const f = features(resample(raw, 64));
   // Spiral (ultimate): at least ~1.4 smooth turns that wind in or out.
-  if (f.winding > 2.8 * Math.PI && f.corners <= 1 && f.radialRatio > 1.7) return { name: 'ult' };
+  if (f.winding > 2.8 * Math.PI && f.corners <= 1 && f.radialRatio > 1.7) return { name: 'ult', q: 0.3 };
   const bestBy = {};
   for (const t of templates) {
     const d = avgDist(n, t.pts);
     if (!(d >= bestBy[t.name])) bestBy[t.name] = d;
   }
   let name = Object.keys(bestBy).reduce((x, y) => (bestBy[x] <= bestBy[y] ? x : y));
-  if (f.corners <= 1 && bestBy.earth < 0.2 && f.winding < 1.4 * Math.PI) return { name: 'earth', score: bestBy.earth };
+  if (f.corners <= 1 && bestBy.earth < 0.2 && f.winding < 1.4 * Math.PI) return { name: 'earth', score: bestBy.earth, q: bestBy.earth / 0.2 };
   // Circle vs star: stars have sharp corners (at least 4 of the 5 tips), circles none.
   if (name === 'meteor' || name === 'nova' || name === 'fireball') {
     if (f.corners >= 4) name = 'meteor';
     else if (f.corners >= 2 && bestBy.fireball < 0.26) name = 'fireball'; // a closed shape with corners: the triangle
     else name = f.maxTurn > 1.4 ? 'fizzle' : 'nova';
   }
-  if (name === 'fizzle' || bestBy[name] > MAX_DIST[name]) return { name: 'fizzle', score: bestBy[name] };
-  return { name, score: bestBy[name] };
+  if (name === 'fizzle' || bestBy[name] > MAX_DIST[name]) return { name: 'fizzle', score: bestBy[name], q: 9 };
+  return { name, score: bestBy[name], q: bestBy[name] / MAX_DIST[name] };
+}
+
+/**
+ * One stroke, maybe two spells: draw one rune and carry straight on into another without
+ * lifting, and it's a combo. The whole stroke is tried first; only if it reads badly as a
+ * single rune do we look for the point where one rune ends and the next begins.
+ * Returns the recognize() result, plus `combo: firstSpell` and `pts` (the second rune's points) for combos.
+ */
+export function recognizeStroke(raw) {
+  const whole = recognize(raw);
+  if (!whole || whole.name === 'ult') return whole;
+  if (whole.name !== 'fizzle' && whole.q < 0.7) return whole;
+  const dense = resample(raw, 90);
+  let best = null;
+  for (let i = 16; i <= 74; i++) {
+    const A = dense.slice(0, i + 1), B = dense.slice(i);
+    const a = recognize(A); if (!a || a.name === 'fizzle' || a.name === 'ult') continue;
+    const b = recognize(B); if (!b || b.name === 'fizzle' || b.name === 'ult' || b.name === a.name) continue;
+    const q = Math.max(a.q, b.q);
+    if (!best || q < best.q) best = { ...b, combo: a.name, q, pts: B, at: i / 89 };
+  }
+  if (best && best.q < (whole.name === 'fizzle' ? 0.9 : 0.55)) return best;
+  return whole;
 }

@@ -209,13 +209,21 @@ export function createSidePlaces(ctx) {
   const bench = at(WM.x + Math.sin(mill.rotation.y) * 4.5, WM.z + Math.cos(mill.rotation.y) * 4.5);
   { const b = K.box(1.6, 0.1, 0.45, wood, bench.x, bench.y + 0.45, bench.z, 0.03); b.rotation.y = mill.rotation.y; root.add(b); }
   S('lookout', bench, 1.4); S('windmill', wmP, 5);
-  ctx.addTarget({ id: 'lookout', at: () => bench, r: 2.2, label: 'LOOK' });
+  ctx.addTarget({ id: 'lookout', at: () => bench, r: 2.2, label: 'LOOK', run: () => ctx.talk('lookout', () => {
+    if ((flags.spells || []).includes('meteor')) return;
+    ctx.trace({ title: 'A FALLING STAR', rune: 'star', color: '#ff8c5a' }, () => { ctx.learnSpell?.('meteor'); ctx.talk('lookoutStar'); });
+  }) });
   scripts.lookout = () => [
     L('n', 'From the top of the hill you can see the whole crater. The village in the middle like a button on a coat.', { cam: 'look square' }),
     L('n', 'The road, threading out east. Smoke, very far off, from Ember Hollow.'),
     ...(tier() >= 2 ? [L('n', "The lanterns are still in the statue's hand. From up here the hand doesn't look like it's holding them up.", { slow: true }), L('n', 'It looks like it\'s holding them down.')]
       : tier() >= 1 ? [L('n', "From up here, the village's streets go round in a spiral. You've never noticed that from the ground.")] : [L('mote', "It's very round. Craters are, I suppose.")]),
     L('n', 'Behind you the sails go round, and round. There isn\'t any wind.', { cam: 'up windmill' }),
+    ...((flags.spells || []).includes('meteor') ? [] : [L('n', 'A star comes loose from the sky and falls, slow, right into the middle of the crater. Nobody in the village looks up.', { slow: true }), L('mote', '...I know how to do that.')]),
+  ];
+  scripts.lookoutStar = () => [
+    L('n', 'Your hand draws five points without asking you. Somewhere up there, something very heavy notices.'),
+    L('mote', "That one's... that one's a lot. I should save that one."),
   ];
 
   // ---- the Old Quarry: dig, and the crater gives things back

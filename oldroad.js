@@ -151,7 +151,9 @@ export function createOldRoad(ctx) {
   const dropped = new THREE.Group(); dropped.position.copy(ledgerAt).setY(ledgerAt.y + 0.06); dropped.rotation.y = 0.6; root.add(dropped);
   dropped.add(K.box(0.6, 0.08, 0.45, K.toon(0x7a2a2a, 0.15), 0, 0, 0, 0.02), K.box(0.56, 0.09, 0.4, K.toon(0xf0e6c8, 0.3), 0, 0.01, 0, 0));
   dropped.visible = !!flags.tollWon && !flags.tollDone;
-  ctx.addTarget({ id: 'ledger', at: () => ledgerAt, r: 1.8, label: 'READ', when: () => !!flags.tollWon && !flags.tollDone });
+  ctx.addTarget({ id: 'ledger', at: () => ledgerAt, r: 1.8, label: 'READ', when: () => !!flags.tollWon && !flags.tollDone, run: () => ctx.talk('ledger', () => {
+    if (flags.tollDone && !(flags.spells || []).includes('chain')) ctx.trace?.({ title: 'A ZIGZAG', rune: 'zigzag', color: '#f4eaff' }, () => { ctx.learnSpell?.('chain'); ctx.talk('ledgerStorm'); });
+  }) });
 
   // ---- the fight
   let fight = null, boss = null;
@@ -427,6 +429,11 @@ export function createOldRoad(ctx) {
         for (let i = 0; i < 60; i++) P.spawn(ledgerAt.x, ledgerAt.y + 1, ledgerAt.z, (Math.random() - .5) * 2, 1 + Math.random() * 2, 2 + Math.random() * 4, 2.4, 2.3, 2.0, 0.2, 2.2, { drag: 0.6 });
       } }),
       L('n', 'You keep the page with your own name on it.'),
+      L('n', 'Thunder, a long way off down the road. The toad\'s bell is still humming. Your fingers twitch: there, back, there.'),
+    ],
+    ledgerStorm: () => [
+      L('n', 'The air goes sharp and clean, the way it does just before a storm. Every hair on your arms stands up.'),
+      L('mote', "I used to do that. I used to do that all the time. I think I was showing off."),
     ],
   };
   const partner = { innDoor: 'marrow', innLantern: 'marrow', tollMeet: 'tollkeeper', tollEnd: 'tollkeeper', ledger: 'mote' };

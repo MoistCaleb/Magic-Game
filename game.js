@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { recognize } from './recognizer.js';
+import { recognizeStroke as recognize } from './recognizer.js';
 import { World, GEO, ROAD_LENGTH, roadPoint, rand } from './world.js';
 import { createProps } from './props.js';
 import { createVillage } from './story.js';
@@ -16,6 +16,7 @@ import { createEmber } from './ember.js';
 import { createOldRoad } from './oldroad.js';
 import { createTrace } from './trace.js';
 import { createSidePlaces } from './sideplaces.js';
+import { createSpellBook } from './spellbook.js';
 
 // =====================================================================
 //  CONFIG
@@ -659,13 +660,12 @@ function chargeUlt(amt) {
 // which spell school a hit belongs to (by its particle palette); the ultimate and lava have none
 const SCHOOL_OF = new Map([[PAL.arcane, 'arcane'], [PAL.fire, 'fire'], [PAL.ice, 'frost'], [PAL.bolt, 'storm']]);
 
-// ---- Combos: cast one spell, then another inside the window, and the first one's element
-// rides on everything the second one hits. Any two different spells combine.
-const COMBO_WINDOW = 2.6;
+// ---- Combos: draw one rune and carry on into another without lifting, and the first one's
+// element rides on everything the second spell hits. Any two different spells combine.
 const ELEM = { bolt: 'arcane', fireball: 'fire', nova: 'frost', chain: 'storm', meteor: 'star', earth: 'stone' };
 const ELEM_ADJ = { arcane: 'ARCANE', fire: 'SEARING', frost: 'FROZEN', storm: 'STORM', star: 'STARFALL', stone: 'STONE' };
 const ELEM_PAL = { arcane: PAL.arcane, fire: PAL.fire, frost: PAL.ice, storm: PAL.bolt, star: PAL.void, stone: PAL.dust };
-let primed = null, infuse = null, riding = false;
+let infuse = null, riding = false;
 const clockNow = () => performance.now() / 1000;
 function comboRider(e, amt) {
   if (!infuse || clockNow() > infuse.until || riding || e.dead || e.riderCd > clockNow()) return;
@@ -1310,7 +1310,7 @@ function singularityImpact(p) {
 // Mote starts with the bolt. The rest come back as he remembers them: fireball with the glimmer shard,
 // frost at the lava's edge, and the Singularity in the middle of the fight with Kindle.
 const SPELL_HOW = { earth: 'draw a mountain', fireball: 'draw a triangle', nova: 'draw a circle', ult: 'draw a spiral', chain: 'draw a zigzag', meteor: 'draw a star' };
-function knows(k) { return k === 'bolt' || (flags.spells || []).includes(k); }
+function knows(k) { return k === 'bolt' || k === 'fireball' || (flags.spells || []).includes(k); } // Mote starts with these two
 function learnSpell(k, quiet) {
   if (knows(k)) return;
   (flags.spells ||= []).push(k);
@@ -1431,7 +1431,7 @@ function finishStroke(cancelled) {
     return;
   }
   const spell = SPELLS[res.name];
-  if (!knows(res.name)) { // the hand hasn't remembered this one yet
+  if (!knows(res.name) || (res.combo && !knows(res.combo))) { // the hand hasn't remembered this one yet
     fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
     showCastName("your hand doesn't remember that one", '#9a8fbf', '#3a2e5a'); sfx('fizzle');
     return;
@@ -1448,28 +1448,29 @@ function finishStroke(cancelled) {
     castSingularity();
     return;
   }
-  if (player.mp < spell.cost) {
+  const cost = spell.cost + (res.combo ? Math.round(SPELLS[res.combo].cost * 0.6) : 0);
+  if (player.mp < cost) {
     fading.push({ pts, t: 0, color: '#555', glow: '#222' });
     showCastName('NOT ENOUGH MANA', '#8aa0ff', '#2233aa'); sfx('fizzle');
     return;
   }
-  player.mp -= spell.cost;
+  player.mp -= cost;
   fading.push({ pts, t: 0, color: spell.color, glow: spell.glow, cast: true });
-  const nowC = clockNow();
-  const combo = primed && primed.k !== res.name && nowC - primed.t < COMBO_WINDOW ? primed.k : null;
-  if (combo) {
-    const el = ELEM[combo]; infuse = { el, until: nowC + 2.8 }; primed = null;
+  const combo = res.combo;
+  if (combo) { // one stroke, two runes: the first one's element rides on the second spell
+    const el = ELEM[combo]; infuse = { el, until: clockNow() + 2.8 };
     const c = SPELLS[combo];
     showCastName(`${ELEM_ADJ[el]} ${spell.label.split(' ').pop()}!`, c.color, c.glow);
     P.burst(tipWorld(), 60, 9, ELEM_PAL[el], 0.5, 0.5, { up: 1 });
     flashLight(tipWorld(), new THREE.Color(c.glow).getHex(), 40, 0.3);
     shake(0.15); sfx('fireball');
-    if (!flags.comboSeen) { flags.comboSeen = true; quests.notify('COMBO', 'two spells, one after the other', c.color); }
-  } else { primed = { k: res.name, t: nowC }; showCastName(spell.label, spell.color, spell.glow); }
+    if (!flags.comboSeen) { flags.comboSeen = true; quests.notify('COMBO', 'two runes in one stroke', c.color); }
+  } else showCastName(spell.label, spell.color, spell.glow);
   orbMat.color.set(spell.glow).multiplyScalar(6);
   staffLight.color.set(spell.glow); staffLight.intensity = 60;
   if (res.name === 'bolt') {
-    const a = screenToGround(pts[0].x, pts[0].y), b = screenToGround(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    const bp = res.pts || pts; // in a combo, aim with the bolt's own part of the stroke
+    const a = screenToGround(bp[0].x, bp[0].y), b = screenToGround(bp[bp.length - 1].x, bp[bp.length - 1].y);
     const swipe = a && b ? b.clone().sub(a) : new THREE.Vector3(res.dir.x, 0, res.dir.y).applyAxisAngle(UPV, cine.yaw);
     castBolt(b, swipe.lengthSq() > 1e-6 ? swipe : null);
   } else CASTS[res.name]();
@@ -1611,10 +1612,11 @@ const ember = createEmber({
 const road = createOldRoad({
   scene, K: EK, groundAt, player, state, flags, quests, P, PAL, GEO, L: village.L, pick: village.pick, colliders: village.colliders, addTarget: village.addTarget,
   enemies, addProjectile, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx, talk: (id, after) => village.talk(id, after), saveGame: () => saveGame(),
-  spawn: (t, x, z) => makeEnemy(t, x, z),
+  spawn: (t, x, z) => makeEnemy(t, x, z), trace: (o, cb) => tracer.trace(o, cb), learnSpell: (k) => learnSpell(k),
 });
 // ---- around the crater and at home: the garden, lanterns, lessons, fishing, shops, the windmill, the quarry, Bramblewood
 const tracer = createTrace({ state, stopInput, sfx });
+const book = createSpellBook({ SPELLS, knows, state, stopInput });
 const side = createSidePlaces({
   scene, K: EK, groundAt, player, state, flags, quests, P, GEO, L: village.L, colliders: village.colliders, addTarget: village.addTarget,
   talk: (id, after) => village.talk(id, after), trace: tracer.trace, heal: healPlayer, saveGame: () => saveGame(), sfx, wizard,
@@ -1837,7 +1839,7 @@ function update(dtReal) {
   if (juice.slowmo > 0) { juice.slowmo -= dtReal; ts = Math.min(ts, 0.35); }
   juice.timeScale += (ts - juice.timeScale) * Math.min(1, dtReal * 20);
   if (ts < 0.1) juice.timeScale = ts;
-  const dt = dtReal * juice.timeScale;
+  const dt = (state.mode === 'book' || state.mode === 'journal') ? 0 : dtReal * juice.timeScale; // the book and journal pause the world
   time += dt;
 
   // ---- player movement
@@ -2403,4 +2405,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, book, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
