@@ -22,7 +22,7 @@ const CELL = CHUNK / SEG;
 export const WORLD_HALF = 960;   // the world spans -960..960 on x and z
 const MIN_H = -24, MAX_H = 30;
 const LOAD_R = 78;               // chunks within this distance of the player get a mesh
-const MASK_RES = 768, MASK_HALF = 968; // known-land mask covers -968..968 m
+const MASK_RES = 512, MASK_HALF = 968; // known-land mask covers -968..968 m
 
 // ---------------------------------------------------------------------------
 // Noise
