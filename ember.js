@@ -241,7 +241,7 @@ export function createEmber(ctx) {
         for (let a = 0; a < 5; a++) { const ang = a / 5 * Math.PI * 2 + 0.3; for (let s = 2; s < 12; s += 1.2) ctx.terrain.deform(e.pos.x + Math.cos(ang) * s, e.pos.z + Math.sin(ang) * s, 0.8, 0.25, { heat: 1, scorch: 1, heatR: 1.1 }); }
         ctx.setGloom?.(0.5);
       }
-      if (want === 3) { k.p1.visible = k.p2.visible = false; k.p3.visible = true; ctx.setGloom?.(0.9); P.burst(tv.copy(e.pos).setY(e.pos.y + 1.5), 120, 12, PAL.fire, 0.6, 1.2, { up: 2, grav: 6 }); }
+      if (want === 3) { ctx.rememberSpiral?.(); k.p1.visible = k.p2.visible = false; k.p3.visible = true; ctx.setGloom?.(0.9); P.burst(tv.copy(e.pos).setY(e.pos.y + 1.5), 120, 12, PAL.fire, 0.6, 1.2, { up: 2, grav: 6 }); }
     }
     // hurt while standing in its lava
     if ((f.heatT -= dt) <= 0 && ctx.terrain.heatAt(player.pos.x, player.pos.z) > 0.35 && !state.indoor) { f.heatT = 0.6; ctx.hurtPlayer(7); }
@@ -361,7 +361,7 @@ export function createEmber(ctx) {
     if (state.mode !== 'play' || state.indoor) return;
     const d = Math.hypot(player.pos.x - C.x, player.pos.z - C.z);
     if (boss && d > 40) { respawnAt(); return; } // walked away: it goes back to waiting
-    if (!flags.emberLava && d < OUT + 6) { flags.emberLava = true; ctx.talk('emberLava'); return; }
+    if (!flags.emberLava && d < OUT + 6) { flags.emberLava = true; ctx.talk('emberLava', () => ctx.learnSpell?.('nova')); return; }
     const notes = flags.tamsin || {};
     if (!flags.kindle && !boss && notes[1] && notes[2] && notes[3] && d < IN) {
       spawnKindle(); fight.wait = true; hpEl.style.display = 'none';

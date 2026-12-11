@@ -56,8 +56,11 @@ function add(name, pts) {
 }
 
 // V  -> fireball
-add('fireball', [{ x: 0, y: 0 }, { x: 0.5, y: 1 }, { x: 1, y: 0 }]);
-add('fireball', [{ x: 0, y: 0 }, { x: 0.35, y: 1 }, { x: 1, y: -0.2 }]); // check-mark style
+// fireball: a closed triangle (the old sign for fire), from any corner, pointing up or down
+for (const up of [1, -1]) {
+  const V3 = [{ x: 0.5, y: up > 0 ? 0 : 1 }, { x: 1, y: up > 0 ? 1 : 0 }, { x: 0, y: up > 0 ? 1 : 0 }];
+  for (let k = 0; k < 3; k++) add('fireball', [V3[k], V3[(k + 1) % 3], V3[(k + 2) % 3], V3[k]]);
+}
 // Circle -> frost nova (any start point, either direction)
 for (let s = 0; s < 8; s++) {
   const pts = [];
@@ -81,7 +84,7 @@ for (let s = 0; s < 5; s++) {
 }
 
 // Stronger spells are harder runes AND must be drawn more cleanly.
-const MAX_DIST = { fireball: 0.2, nova: 0.2, chain: 0.18, meteor: 0.17 };
+const MAX_DIST = { fireball: 0.24, nova: 0.2, chain: 0.18, meteor: 0.17 };
 
 // Shape features on a resampled stroke: total signed turning, sharpest local turn,
 // and how much the distance from the centre changes from start to end.
@@ -131,7 +134,11 @@ export function recognize(raw) {
   }
   let name = Object.keys(bestBy).reduce((x, y) => (bestBy[x] <= bestBy[y] ? x : y));
   // Circle vs star: stars have sharp corners (at least 4 of the 5 tips), circles none.
-  if (name === 'meteor' || name === 'nova') name = f.corners >= 4 ? 'meteor' : f.maxTurn > 1.4 ? 'fizzle' : 'nova';
+  if (name === 'meteor' || name === 'nova' || name === 'fireball') {
+    if (f.corners >= 4) name = 'meteor';
+    else if (f.corners >= 2 && bestBy.fireball < 0.26) name = 'fireball'; // a closed shape with corners: the triangle
+    else name = f.maxTurn > 1.4 ? 'fizzle' : 'nova';
+  }
   if (name === 'fizzle' || bestBy[name] > MAX_DIST[name]) return { name: 'fizzle', score: bestBy[name] };
   return { name, score: bestBy[name] };
 }

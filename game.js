@@ -23,7 +23,7 @@ const STAR_ICON = iconPath(Array.from({ length: 6 }, (_, k) => { const a = -Math
 const SPIRAL_ICON = iconPath(Array.from({ length: 48 }, (_, i) => { const t = i / 47, r = 11 * (1 - 0.88 * t), a = t * 2.3 * 2 * Math.PI; return [13 + Math.cos(a) * r, 13 + Math.sin(a) * r]; }));
 const SPELLS = {
   bolt:     { label: 'ARCANE BOLT',     cost: 6,  color: '#8fd8ff', glow: '#3d7bff', icon: 'M4 22 L22 4' },
-  fireball: { label: 'FIREBALL',        cost: 20, color: '#ffb347', glow: '#ff4500', icon: 'M3 5 L13 22 L23 5' },
+  fireball: { label: 'FIREBALL',        cost: 20, color: '#ffb347', glow: '#ff4500', icon: 'M13 3 L23 21 L3 21 Z' }, // a triangle: the old sign for fire
   nova:     { label: 'FROST NOVA',      cost: 28, color: '#c9f6ff', glow: '#3fd7ff', icon: 'M13 3 A10 10 0 1 1 12.9 3' },
   chain:    { label: 'CHAIN LIGHTNING', cost: 32, color: '#f4eaff', glow: '#b05cff', icon: 'M4 4 L22 4 L4 22 L22 22' },
   meteor:   { label: 'METEOR STORM',    cost: 60, color: '#ff8c5a', glow: '#ff1e00', icon: STAR_ICON },
@@ -626,6 +626,7 @@ function despawn(e) { if (e.dead) return; e.dead = true; scene.remove(e.mesh); }
 // Ultimate charge fills from damage dealt (~700 damage for a full bar).
 const ULT_PER_DMG = 100 / 700;
 function chargeUlt(amt) {
+  if (!knows('ult')) return;
   const was = player.ult;
   player.ult = Math.min(100, player.ult + amt * ULT_PER_DMG);
   if (was < 100 && player.ult >= 100) { showCastName('ULTIMATE READY', '#ffd0a0', '#ff5a1a'); sfx('ultReady'); }
@@ -1245,6 +1246,15 @@ function singularityImpact(p) {
   sfx('ultBoom'); vibrate([80, 40, 160]);
 }
 
+// Mote starts with the bolt. The rest come back as he remembers them: fireball with the glimmer shard,
+// frost at the lava's edge, and the Singularity in the middle of the fight with Kindle.
+const SPELL_HOW = { fireball: 'draw a triangle', nova: 'draw a circle', ult: 'draw a spiral', chain: 'draw a zigzag', meteor: 'draw a star' };
+function knows(k) { return k === 'bolt' || (flags.spells || []).includes(k); }
+function learnSpell(k, quiet) {
+  if (knows(k)) return;
+  (flags.spells ||= []).push(k);
+  if (!quiet) quests.notify('SPELL REMEMBERED', `${SPELLS[k].label.replace(/^\w/, c => c)}: ${SPELL_HOW[k] || ''}`, SPELLS[k].color);
+}
 const CASTS = { bolt: castBolt, fireball: castFireball, nova: castNova, chain: castChain, meteor: castMeteor, ult: castSingularity };
 
 // =====================================================================
@@ -1330,6 +1340,11 @@ function finishStroke(cancelled) {
     return;
   }
   const spell = SPELLS[res.name];
+  if (!knows(res.name)) { // the hand hasn't remembered this one yet
+    fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
+    showCastName("your hand doesn't remember that one", '#9a8fbf', '#3a2e5a'); sfx('fizzle');
+    return;
+  }
   if (spell.ult) {
     if (player.ult < 100) {
       fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });
@@ -1424,7 +1439,7 @@ const shard = (() => {
 })();
 let reveal = null;
 function revealEmberRoad() {
-  flags.emberRoad = true; quests.setStage('glimmer', 20);
+  flags.emberRoad = true; quests.setStage('glimmer', 20); learnSpell('fireball');
   shard.g.visible = false;
   P.burst(shard.pos.clone().setY(shard.pos.y + 1.2), 80, 9, [[2.2, 1.6, 4], [1.2, 1.5, 4], [3, 3, 4]], 0.5, 0.8, { up: 3 });
   shockwave(shard.pos, 6, new THREE.Color(1.5, 1, 4), 0.6);
@@ -1484,7 +1499,12 @@ Object.assign(MARKERS, village.markers);
 const ember = createEmber({
   scene, K: EK, groundAt, player, state, flags, quests, P, PAL, colliders: village.colliders, addTarget: village.addTarget,
   enemies, addProjectile, terrain, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx,
-  setGloom: (v) => { state.duskTo = v * 0.7; }, talk: (id, after) => village.talk(id, after), heal: healPlayer, cat: village.cat, saveGame: () => saveGame(),
+  setGloom: (v) => { state.duskTo = v * 0.7; }, talk: (id, after) => village.talk(id, after), heal: healPlayer, cat: village.cat, learnSpell: (k) => learnSpell(k),
+  rememberSpiral: () => { // the big one comes back mid-fight
+    learnSpell('ult'); player.ult = 100; juice.slowmo = 1.6; shake(1.2);
+    showCastName('YOUR HAND REMEMBERS', '#ffd0a0', '#ff5a1a'); sfx('ultReady');
+    banner('SINGULARITY<small>round, and round, and in</small>', 3);
+  }, saveGame: () => saveGame(),
 });
 // ---- the Old Road: The Last Lantern, and the bridge to nowhere
 const road = createOldRoad({
@@ -1632,6 +1652,7 @@ function loadGame() {
   Object.assign(flags, d.flags || {});
   if (flags.intro && !flags.quests?.glimmer) { (flags.quests ||= {}).glimmer = flags.emberRoad ? 20 : 10; flags.tracked ||= 'glimmer'; } // older saves
   if (flags.intro && !flags.quests?.lantern) flags.quests.lantern = 10; // older saves
+  if (flags.emberRoad) learnSpell('fireball', true); if (flags.emberLava) learnSpell('nova', true); if (flags.kindle) learnSpell('ult', true); // older saves
   village.setTier(flags.corruption || 0); applyCorruptionLook();
   const lv = flags.level || 1; player.maxHp = 100 + LEVEL_HP * (lv - 1); player.maxMp = 100 + LEVEL_MP * (lv - 1);
   if (flags.lanternNight) village.hangLanterns();
@@ -2112,6 +2133,7 @@ function update(dtReal) {
   text(comboEl, state.combo >= 3 ? `×${state.combo} COMBO` : '');
   css(comboEl, 'opacity', state.combo >= 3 ? '1' : '0');
   for (const el of legendEls) {
+    const known = knows(el.dataset.k); if (el._known !== known) { el._known = known; el.style.display = known ? '' : 'none'; }
     if (SPELLS[el.dataset.k].ult) {
       const fill = `${Math.floor(player.ult)}%`, ready = player.ult >= 100;
       if (el._fill !== fill) { el._fill = fill; el.style.setProperty('--fill', fill); }
