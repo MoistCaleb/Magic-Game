@@ -26,6 +26,8 @@ export function createVillage(ctx) {
   const sq = GEO.square, sqY = groundAt(sq.x, sq.z);
   const statuePos = new THREE.Vector3(sq.x, sqY, sq.z);
   const STUMP = { x: -38, z: 22 };
+  const BOARD = { x: 1.2, z: 14.4 }, WELL = { x: 10.5, z: 7.5 }, SCHOOL = { x: -19.5, z: 8 }, POND = { x: -26, z: 13, r: 3.2, y: 0 };
+  const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
   const houses = {};
   let townMeshes = [], smokeAt = [], moteStar = null;
 
@@ -72,6 +74,42 @@ export function createVillage(ctx) {
       for (let i = 0; i < 5; i++) { const a = i * 1.26, r = K.limb(new THREE.Vector3(STUMP.x + Math.cos(a) * 1.1, y + 0.3, STUMP.z + Math.sin(a) * 1.1), new THREE.Vector3(STUMP.x + Math.cos(a) * 1.9, y - 0.1, STUMP.z + Math.sin(a) * 1.9), 0.18, wood); scene.add(r); statics.push(r); }
       colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2 });
     }
+    // the Lost & Found board, the well, Ida's chalkboard and Fen's millpond
+    {
+      const wood = K.toon(0x7a5236, 0.12), paper = K.toon(0xfff4dc, 0.3);
+      const b = new THREE.Group(); b.position.set(BOARD.x, groundAt(BOARD.x, BOARD.z), BOARD.z); b.rotation.y = Math.atan2(sq.x - BOARD.x, sq.z - BOARD.z); scene.add(b);
+      for (const s2 of [-1, 1]) b.add(K.box(0.14, 2.2, 0.14, wood, s2 * 0.9, 1.1, 0, 0.03));
+      b.add(K.box(2.1, 1.3, 0.12, wood, 0, 1.5, 0, 0.04));
+      b.add(K.box(2.4, 0.14, 0.3, K.toon(0x9a4a3a, 0.12), 0, 2.25, 0, 0.03));
+      const notes = [[-0.62, 1.78, 0.05], [-0.1, 1.62, -0.08], [0.48, 1.8, 0.1], [-0.42, 1.22, -0.06], [0.3, 1.2, 0.07], [0.72, 1.45, -0.1]];
+      for (const [nx, ny, r2] of notes) { const n = K.box(0.42, 0.42 + Math.abs(r2) * 0.6, 0.02, tier >= 2 ? K.toon(0xd8e8c8, 0.3) : paper, nx, ny, 0.08, 0); n.rotation.z = r2; b.add(n); }
+      statics.push(b); colliders.push({ x: BOARD.x, z: BOARD.z, rot: b.rotation.y, hw: 1.1, hd: 0.3 });
+    }
+    {
+      const stone = K.toon(0x8d86a0, 0.12), y = groundAt(WELL.x, WELL.z);
+      const w = new THREE.Group(); w.position.set(WELL.x, y, WELL.z); scene.add(w);
+      w.add(K.mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.9, 16, 1, true), stone, 0, 0.45, 0));
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), K.basic(0x0a0812)); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.7; w.add(hole);
+      for (const s2 of [-1, 1]) w.add(K.box(0.12, 1.6, 0.12, K.toon(0x5a3b2c, 0.1), s2 * 0.85, 1.2, 0, 0.03));
+      const roofW = K.inkBox(new THREE.Mesh(prism, K.toon(0x6a5a8a, 0.15)), 0.06); roofW.scale.set(2.2, 0.5, 0.8); roofW.position.y = 2.2; w.add(roofW);
+      statics.push(w); colliders.push({ x: WELL.x, z: WELL.z, rot: 0, hw: 1, hd: 1 });
+    }
+    {
+      const y = groundAt(SCHOOL.x, SCHOOL.z), cb = new THREE.Group(); cb.position.set(SCHOOL.x, y, SCHOOL.z); cb.rotation.y = 0.6; scene.add(cb);
+      for (const s2 of [-1, 1]) cb.add(K.box(0.1, 1.9, 0.1, K.toon(0x7a5236, 0.1), s2 * 0.8, 0.95, 0, 0.03));
+      cb.add(K.box(1.7, 1.1, 0.08, K.toon(0x2e4a3a, 0.1), 0, 1.35, 0, 0.04));
+      for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 4, 10, 4 + i), K.basic(0xf0f0e8)); r.position.set(-0.55 + i * 0.28, 1.4 + (i % 2) * 0.18, 0.05); cb.add(r); }
+      statics.push(cb); colliders.push({ x: SCHOOL.x, z: SCHOOL.z, rot: 0.6, hw: 0.9, hd: 0.2 });
+    }
+    {
+      let lo = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; lo = Math.min(lo, groundAt(POND.x + Math.cos(a) * POND.r, POND.z + Math.sin(a) * POND.r)); }
+      lo = Math.min(lo, groundAt(POND.x, POND.z)); POND.y = lo + 0.12;
+      const water = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 28), K.toon(tier >= 3 ? 0x3a5a3a : 0x4a7ac8, 0.3)); water.rotation.x = -Math.PI / 2; water.position.set(POND.x, POND.y, POND.z); scene.add(water);
+      const bank = new THREE.Mesh(new THREE.RingGeometry(POND.r - 0.05, POND.r + 0.5, 28), K.toon(0x8a7c6c, 0.1)); bank.rotation.x = -Math.PI / 2; bank.position.set(POND.x, POND.y + 0.02, POND.z); scene.add(bank);
+      // somebody's rod, out in the middle of the water, for years
+      const rod = K.limb(new THREE.Vector3(POND.x + 0.4, POND.y - 0.2, POND.z - 0.3), new THREE.Vector3(POND.x - 0.5, POND.y + 1.7, POND.z + 0.5), 0.025, K.toon(0x8a5a32)); scene.add(rod);
+      statics.push(water, bank, rod); colliders.push({ x: POND.x, z: POND.z, rot: 0, hw: POND.r * 0.8, hd: POND.r * 0.8 });
+    }
     moteStar = houses.mote.group.userData.star;
     for (const c of chimneys) c.updateMatrixWorld(true);
     smokeAt = chimneys.map(c => c.getWorldPosition(new THREE.Vector3()));
@@ -95,12 +133,23 @@ export function createVillage(ctx) {
     maple: { outfit: 0x8a6bc0, hair: 0xe4e0ee, trim: 0xd36f7a, eyes: 'arc', style: 'bun', prop: 'cane', scale: 1.05 },
     bun: { outfit: 0xffd84a, hair: 0xa0603a, style: 'ears', scale: 0.82 },
     hettie: { outfit: 0x6aa86a, hair: 0x7a3a2a, trim: 0xe05a5a, style: 'kerchief', prop: 'pin', scale: 1.2 },
+    pudding: { outfit: 0x5a4a9a, hair: 0xe8e0d0, trim: 0xd94a5a, style: 'tophat', scale: 1.25, body: [[0.001, 0], [0.56, 0.02], [0.66, 0.2], [0.64, 0.45], [0.5, 0.72], [0.3, 0.88], [0.001, 0.9]] },
+    clover: { outfit: 0x7fc08a, hair: 0x6a3a2a, trim: 0xffffff, style: 'pigtails', scale: 0.78 },
+    pea: { outfit: 0xf2a6c0, hair: 0x6a3a2a, trim: 0xffffff, style: 'pigtails', scale: 0.78 },
+    ida: { outfit: 0x4a6a9a, hair: 0xb8b4c0, style: 'glasses', scale: 1.12 },
+    fen: { outfit: 0x4a7a7a, hair: 0x3a2a2a, style: 'souwester', prop: 'rod', scale: 1.0 },
+    wick: { outfit: 0x2e2a3a, hair: 0x2e2a3a, skin: 0xe8d0c0, style: 'brim', prop: 'lamppole', scale: 1.45, body: [[0.001, 0], [0.4, 0.02], [0.42, 0.12], [0.36, 0.5], [0.3, 0.8], [0.24, 0.88], [0.001, 0.9]] },
   };
   const buildNpc = (id) => { const v = makeVillager(K, NPC_LOOK[id]); corruptVillager(K, v, id, tier); return v; };
   const npcs = {
     maple: { home: { x: -10.8, z: 6.8 }, r: 2.8 },
     bun: { home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
     hettie: { home: { x: -8.6, z: 14.2 }, r: 2.8 },
+    pudding: { home: { x: 4.4, z: 11.2 } },
+    clover: { home: { x: -7.4, z: 15.4 } }, pea: { home: { x: -6.5, z: 15.9 } },
+    ida: { home: { x: -18.2, z: 9.8 } },
+    fen: { home: { x: POND.x + 2.4, z: POND.z + 2.6 } },
+    wick: { home: { x: sq.x + sq.r + 1.6, z: sq.z }, lamp: 0, wait: 4 },
   };
   for (const id in npcs) {
     const n = npcs[id]; n.id = id; n.v = buildNpc(id); n.pos = new THREE.Vector3(n.home.x, 0, n.home.z); n.yaw = 0;
@@ -128,6 +177,7 @@ export function createVillage(ctx) {
     portraits.bun = P0(npcs.bun.v.group, { y: 1.15, dist: 3.0 });
     portraits.hettie = P0(npcs.hettie.v.group, { y: 1.5, dist: 3.6 });
     Object.assign(cast.mote, { portrait: portraits.mote }); Object.assign(cast.whiskers, { portrait: portraits.whiskers });
+    for (const id of ['pudding', 'clover', 'pea', 'ida', 'fen', 'wick']) { portraits[id] = P0(npcs[id].v.group, { y: HEAD[id] - 0.15, dist: 1.6 + HEAD[id] * 0.9 }); cast[id].portrait = portraits[id]; }
     Object.assign(cast.maple, { portrait: portraits.maple }); Object.assign(cast.bun, { portrait: portraits.bun }); Object.assign(cast.hettie, { portrait: portraits.hettie });
   }
   const cast = {
@@ -136,6 +186,9 @@ export function createVillage(ctx) {
     maple: { name: 'Old Maple', color: '#ffb3d0' },
     bun: { name: 'Bun', color: '#ffe066' },
     hettie: { name: 'Hettie', color: '#ffb877' },
+    pudding: { name: 'Mayor Pudding', color: '#c9a8ff' },
+    clover: { name: 'Clover', color: '#9ee6a8' }, pea: { name: 'Pea', color: '#ffb3d0' },
+    ida: { name: 'Ida', color: '#9ec4ff' }, fen: { name: 'fen', color: '#8fd6cc' }, wick: { name: 'Wick', color: '#c8b88a' },
     n: { name: '' },
   };
   // voices: Mote a soft pip, Maple a low hum, Bun a squeak, Hettie a warm bup, the narrator a whisper
@@ -145,21 +198,27 @@ export function createVillage(ctx) {
     maple: { f: 210, wave: 'sine', vol: 0.11, dur: 0.09 },
     bun: { f: 980, wave: 'square', vol: 0.04, dur: 0.04 },
     hettie: { f: 330, wave: 'triangle', vol: 0.09, slide: 0.8 },
+    pudding: { f: 150, wave: 'sawtooth', vol: 0.045, dur: 0.09, slide: 0.9 },
+    clover: { f: 700, wave: 'square', vol: 0.032 }, pea: { f: 780, wave: 'square', vol: 0.032 },
+    ida: { f: 1300, wave: 'square', vol: 0.02, dur: 0.025 },
+    fen: { f: 420, wave: 'sine', vol: 0.08, dur: 0.05, slide: 1.4 },
     n: { f: 440, wave: 'sine', vol: 0.035 },
   };
-  const CPS = { maple: 26, bun: 62, hettie: 42, mote: 40 };
-  const FAKE = ['maple', 'bun', 'hettie'];
+  const CPS = { maple: 26, bun: 62, hettie: 42, mote: 40, pudding: 30, clover: 40, pea: 40, ida: 40, fen: 34, wick: 13 };
+  const FAKE = ['maple', 'bun', 'hettie', 'pudding', 'clover', 'pea'];
   function tuneVoices() { // the fake villagers' voices go wrong as the world does
-    for (const id in VOICE) cast[id].voice = { ...VOICE[id], creep: FAKE.includes(id) ? tier * 0.3 : 0 };
+    for (const id in VOICE) cast[id].voice = { ...VOICE[id], creep: FAKE.includes(id) ? tier * 0.3 : 0 }; // Wick has no voice at all
     for (const id in CPS) cast[id].cps = CPS[id];
   }
   tuneVoices();
   const dlg = createDialogue(cast, ctx.audio);
 
   // ---- the scene camera: who and where things are, for the shots
-  const HEAD = { mote: 1.9, whiskers: 1.1, maple: 1.45, bun: 1.05, hettie: 1.6, statue: 4.2 };
+  const HEAD = { mote: 1.9, whiskers: 1.1, maple: 1.45, bun: 1.05, hettie: 1.6, pudding: 1.75, clover: 1.0, pea: 1.0, ida: 1.5, fen: 1.35, wick: 1.95, statue: 4.2, board: 1.6, well: 0.9, pond: 0.4, school: 1.3 };
   const PLACES = () => ({ statue: statuePos, stump: new THREE.Vector3(STUMP.x, groundAt(STUMP.x, STUMP.z), STUMP.z), square: statuePos, marble: marble.pos,
-    home: doorSpot(houses.mote, 0), empty: doorSpot(houses.empty, 0) });
+    home: doorSpot(houses.mote, 0), empty: doorSpot(houses.empty, 0),
+    board: new THREE.Vector3(BOARD.x, groundAt(BOARD.x, BOARD.z), BOARD.z), well: new THREE.Vector3(WELL.x, groundAt(WELL.x, WELL.z), WELL.z),
+    pond: new THREE.Vector3(POND.x, POND.y, POND.z), school: new THREE.Vector3(SCHOOL.x, groundAt(SCHOOL.x, SCHOOL.z), SCHOOL.z) });
   const motePt = new THREE.Vector3();
   const sceneCam = createSceneCam((id) => {
     if (id === 'mote') return { p: motePt.set(player.pos.x, groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
@@ -256,6 +315,63 @@ export function createVillage(ctx) {
         [L('hettie', 'Funny thing, that statue. Been in the square since before there was a square.', look(sq.x, sq.z)), L('hettie', 'Every spring we carve a name on the plaque, and every year it\'s worn off by autumn.'), L('hettie', "Big fellow, whoever he was. Maple says he saved the world. Bun's mum says he ended it."), L('hettie', "I say he's good for business. Folk like a statue.")],
         [L('hettie', 'Sweetbun?', { act: ctx.heal }), L('mote', "You're too kind, Hettie."), L('hettie', "Somebody has to be.")],
       ]),
+    pudding: () => pick('pudding', [
+      [L('pudding', 'Ahem!'), L('pudding', 'Mote! My dear fellow! Our most... habitual wizard!'), L('pudding', 'You received my correspondence? Splendid. Splendiferous.'),
+        L('pudding', 'Lantern Night is the most venerable of our traditions.'), L('pudding', 'We have celebrated it every single year since'),
+        L('pudding', '[pause][pause][pause].', { cam: 'close pudding push' }), L('pudding', 'Ahem! Since then. Rousing stuff.', {
+          choices: [
+            { text: "What's it for?", next: [L('pudding', 'What\'s it FOR? What is it FOR, he asks!'), L('pudding', 'It is for the lanterns, Mote. They are lit, and then they go up.'), L('pudding', 'And everyone looks at them and feels a terrible, wonderful'), L('pudding', '[pause]...', { cam: 'close pudding' }), L('pudding', 'Ahem. A terrible wonderful. That is the full tradition.')] },
+            { text: 'Rousing stuff', next: [L('pudding', 'Isn\'t it! I wrote it myself. I think.')] },
+          ] })],
+      [L('pudding', 'Ahem. Page seven of the town register remains at large, Mote.'), L('pudding', 'A municipal catastrophe. A catastrophication.'), L('pudding', 'If you see it, it has names on it. Ours, I expect.')],
+    ]),
+    twins: () => pick('twins', [
+      [L('clover', 'Hello Mote.', { cam: 'two clover pea' }), L('pea', 'Hello Mote.'), L('clover', "We've lost our—"), L('pea', '—sister.'), L('clover', "She's about this tall."), L('pea', 'She has our face.'),
+        L('clover', 'Have you seen her?'), L('pea', "You'd know her. She's—"), L('clover', '—us.', { cam: 'close clover push', choices: [
+          { text: "You've only ever been two.", next: [L('clover', "That's what—"), L('pea', '—everyone says.'), L('clover', "We'll keep—", { cam: 'two clover pea' }), L('pea', '—looking.')] },
+          { text: "I'll keep an eye out.", next: [L('pea', 'Thank you Mote.'), L('clover', 'Thank you Mote.')] },
+        ] })],
+      [L('clover', 'Still—', { cam: 'two clover pea' }), L('pea', '—looking.'), L('clover', "If you find her, tell her we're—"), L('pea', '—here.')],
+    ]),
+    ida: () => pick('ida', [
+      [L('ida', 'Ah. Good morning, Professor.'), L('ida', '[pause]', { cam: 'close ida push' }), L('ida', "Mote. Good morning, Mote. I'm sorry. I don't know why I said that."), L('ida', "I've been marking. It does things to one's head.", {
+        choices: [
+          { text: 'You teach runes?', next: [L('ida', "I try. They're beautiful things, runes. Very honest.", { cam: 'look school' }), L('ida', 'Draw one badly and it tells you so. Draw one well and it sings.'), L('ida', 'I used to be rather good. A long time ago.', { cam: 'close ida' }), L('ida', "I had a teacher who said I'd outdo him one day."), L('ida', "I can't for the life of me remember his face.", { cam: 'close ida push' })] },
+          { text: 'You look tired.', next: [L('ida', '"You look tired, Ida." Comma before a name, Mote.'), L('ida', 'And yes. Thank you. I am.')] },
+        ] })],
+      [L('ida', 'Lesson four: a rune drawn twice is not twice as strong. It is twice as loud.'), L('ida', 'You knew that. [pause] Of course you knew that. Everyone knows that.')],
+    ]),
+    fen: () => pick('fen', [
+      [L('fen', 'hm.'), L('fen', "you're the wizard."), L('fen', "don't scare the fish.", {
+        choices: [
+          { text: 'Catching anything?', next: [L('fen', 'no.'), L('fen', "there's nothing in this pond.", { cam: 'look pond' }), L('fen', 'i come anyway.'), L('mote', 'Why?'), L('fen', 'someone used to fish here with me.', { cam: 'close fen' }), L('fen', '[pause]'), L('fen', "don't know who. don't ask."), L('fen', "their rod's out there. middle of the water. been there years.", { cam: 'look pond push' }), L('fen', "i don't go on the water.")] },
+          { text: 'Sorry.', next: [L('fen', "s'fine. they're not real anyway."), L('fen', 'joke.')] },
+        ] })],
+      [L('fen', '[pause]'), L('fen', 'still nothing.')],
+    ]),
+    wick: () => pick('wick', [
+      [L('wick', '[pause]'), L('wick', 'Evening.', { choices: [
+        { text: 'Why light the lamps so early?', next: [L('wick', 'Dark comes early.')] },
+        { text: '(say nothing)', next: [L('n', 'You stand there together for a while. It is not uncomfortable.')] },
+      ] })],
+      [L('wick', '[pause]'), L('wick', 'Your cat.', { cam: 'close wick push' }), L('wick', 'Keep it off my lamps.'), L('whiskers', 'Mrow.')],
+      [L('wick', '[pause]'), L('n', 'He nods. That seems to be the whole conversation.')],
+    ]),
+    board: () => [
+      L('n', 'The Lost & Found board.', { cam: 'close board' }),
+      L('n', 'LOST: one (1) sister. answers to "us". -C&P'),
+      L('n', 'LOST: a pinch of something. -Hettie'),
+      L('n', 'LOST: the middle of a song!!!!! -BUN'),
+      L('n', 'LOST: page 7 of the town register. REWARD. -Mayor Pudding'),
+      L('n', 'LOST: my name.', { cam: 'close board push', slow: true }),
+      L('n', 'The last one is in your handwriting.'),
+      L('n', "You don't remember writing it."),
+    ],
+    well: () => [
+      L('n', 'You look down the well.', { cam: 'look well' }),
+      L('n', "It's very deep. Deeper than wells usually are."),
+      L('n', 'Something down there is very quiet on purpose.', { slow: true, cam: 'look well push' }),
+    ],
     statue: () => [
       L('n', 'A stone wizard, tall as a house. His face has been worn perfectly smooth.'),
       L('n', 'The plaque reads:  V · · · · ·   H · · · · · · · E'),
@@ -284,6 +400,13 @@ export function createVillage(ctx) {
     { id: 'maple', at: () => npcs.maple.pos, r: 2.8 },
     { id: 'bun', at: () => npcs.bun.pos, r: 2.6 },
     { id: 'hettie', at: () => npcs.hettie.pos, r: 2.8 },
+    { id: 'pudding', at: () => npcs.pudding.pos, r: 2.8 },
+    { id: 'twins', at: () => npcs.clover.pos.clone().lerp(npcs.pea.pos, 0.5), r: 2.6 },
+    { id: 'ida', at: () => npcs.ida.pos, r: 2.8 },
+    { id: 'fen', at: () => npcs.fen.pos, r: 2.8 },
+    { id: 'wick', at: () => npcs.wick.pos, r: 2.8 },
+    { id: 'board', at: () => PLACES().board, r: 2.4, label: 'READ' },
+    { id: 'well', at: () => PLACES().well, r: 2.2, label: 'LOOK' },
     { id: 'statue', at: () => statuePos, r: 3.6 },
     { id: 'mote', at: (() => { const p = doorSpot(houses.mote, 0.6); return () => p; })(), r: 1.8, label: 'ENTER' },
     { id: 'empty', at: (() => { const p = doorSpot(houses.empty, 0.6); return () => p; })(), r: 1.8, label: 'KNOCK' },
@@ -305,7 +428,7 @@ export function createVillage(ctx) {
     speakerId = id;
     btn.classList.add('hidden');
     const lines = SCRIPTS[id]();
-    const partner = npcs[id] || id === 'whiskers' ? id : (['intro', 'afterShard'].includes(id) ? 'whiskers' : id);
+    const partner = ({ twins: 'clover', intro: 'whiskers', afterShard: 'whiskers' })[id] || id;
     sceneCam.start(partner);
     let shot = null;
     dlg.run(lines, () => { state.mode = 'play'; speakerId = null; sceneCam.stop(); cat.mood = 'idle'; if (after) after(); ctx.saveGame(); }, (line) => {
@@ -357,7 +480,13 @@ export function createVillage(ctx) {
     for (const id in npcs) {
       const n = npcs[id];
       const pd = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
-      if (id === 'bun' && speakerId !== 'bun' && pd > 3.5) { // Bun runs laps around the statue
+      let walking = false;
+      if (id === 'wick' && speakerId !== 'wick' && pd > 3.2) { // Wick walks from lamp to lamp round the square
+        const a = n.lamp * Math.PI / 2 + Math.PI / 4, tx = sq.x + Math.cos(a) * (sq.r + 1.8), tz = sq.z + Math.sin(a) * (sq.r + 1.8);
+        const dx = tx - n.pos.x, dz = tz - n.pos.z, dd = Math.hypot(dx, dz);
+        if (dd > 0.2) { n.pos.x += dx / dd * Math.min(dd, dt * 1.3); n.pos.z += dz / dd * Math.min(dd, dt * 1.3); n.yaw = Math.atan2(dx, dz); walking = true; }
+        else { n.yaw = Math.atan2(sq.x + Math.cos(a) * (sq.r + 0.8) - n.pos.x, sq.z + Math.sin(a) * (sq.r + 0.8) - n.pos.z); if ((n.wait -= dt) <= 0) { n.lamp = (n.lamp + 1) % 4; n.wait = 7; } }
+      } else if (id === 'bun' && speakerId !== 'bun' && pd > 3.5) { // Bun runs laps around the statue
         n.orbit += dt * 0.55;
         n.pos.set(sq.x + Math.cos(n.orbit) * 3.6, 0, sq.z + Math.sin(n.orbit) * 3.6);
         n.yaw = Math.atan2(-Math.sin(n.orbit), Math.cos(n.orbit));
@@ -367,7 +496,7 @@ export function createVillage(ctx) {
       n.v.group.position.copy(n.pos);
       let dr2 = n.yaw - n.v.group.rotation.y; dr2 = Math.atan2(Math.sin(dr2), Math.cos(dr2));
       n.v.group.rotation.y += dr2 * Math.min(1, dt * 6);
-      animVillager(n.v, dt, time, 0, id === 'bun' && speakerId !== 'bun' && pd > 3.5 ? 1 : 0);
+      animVillager(n.v, dt, time, 0, walking ? 0.5 : id === 'bun' && speakerId !== 'bun' && pd > 3.5 ? 1 : 0);
     }
     // the statue's weathervane star spins; chimneys smoke
     if (moteStar) moteStar.rotation.y += dt * 0.8;
