@@ -119,7 +119,10 @@ export function baseGround(x, z) {
   const hills = swell * (2.2 * smooth(30, R * 0.8, r) + 7.5 * out) + Math.max(0, fbm(x * 0.016 + 7, z * 0.016 - 3, 2)) * 5 * out;
   const ri = roadInfo(x, z);
   const cut = Math.exp(-((ri.d / 13) ** 2));          // the road cuts a pass through the rim
-  let h = bowl + plateau + hills + ridge * (1 - 0.85 * cut) + n1 * (1.1 + 1.5 * smooth(R * 0.9, R * 1.1, r)) + n2 * 0.35;
+  // knolls: rounded humps in the crater meadow, so it rolls instead of lying flat; none near the village
+  const vr = Math.hypot(x - GEO.square.x, z - GEO.square.z);
+  const knoll = Math.max(0, fbm(x * 0.045 + 3, z * 0.045 - 8, 2) - 0.08) ** 1.3 * 5.5 * smooth(30, 58, vr) * (1 - out);
+  let h = bowl + plateau + hills + knoll + ridge * (1 - 0.85 * cut) + n1 * (1.1 + 1.5 * smooth(R * 0.9, R * 1.1, r)) + n2 * 0.35;
   // Ember Hollow: a scorched bowl beyond the rim
   const er = Math.hypot(x - GEO.ember.x, z - GEO.ember.z), emb = smooth(GEO.ember.r + 10, GEO.ember.r - 6, er);
   h += emb * (-4.5 * Math.max(0, 1 - (er / GEO.ember.r) ** 2) + n2 * 1.2 - plateau * 0.6 - hills * 0.9); // the hollow keeps its own floor, above the mist
@@ -166,6 +169,14 @@ class Chunk {
       grass.lerp(tmp.setRGB(0.2, 0.5, 0.38), Math.max(0, fbm(x * 0.05 + 9, z * 0.05) * 0.9)); // cooler hollows
       grass.lerp(tmp.setRGB(0.24, 0.17, 0.17), b.ember);
       this.col[k * 3] = grass.r; this.col[k * 3 + 1] = grass.g; this.col[k * 3 + 2] = grass.b;
+    }
+    // shade by the shape of the land: hollows darker and cooler, crests lighter and warmer (cheap ambient occlusion)
+    const D = 6, hAt = (i, j) => (i >= 0 && j >= 0 && i < N && j < N) ? this.h[j * N + i] : baseGround(this.x0 + i * CELL, this.z0 + j * CELL).h;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      const curv = (hAt(i - D, j) + hAt(i + D, j) + hAt(i, j - D) + hAt(i, j + D)) * 0.25 - this.h[k]; // + in a hollow
+      const c = Math.max(-1, Math.min(1, curv * 1.6)), f = 1 - c * 0.22;
+      this.col[k * 3] *= f * (c < 0 ? 1.04 : 0.97); this.col[k * 3 + 1] *= f; this.col[k * 3 + 2] *= f * (c > 0 ? 1.06 : 0.95);
     }
     this.mesh = null;
     this.damaged = false;          // anything changed since generation (for saving)

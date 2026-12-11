@@ -1977,7 +1977,7 @@ function update(dtReal) {
     if (Math.random() < 0.3) P.spawn(shard.pos.x + (Math.random() - .5), shard.pos.y + 0.6, shard.pos.z + (Math.random() - .5), 0, 1.5, 0, 1.5, 1.2, 4, 0.25, 0.9, { drag: 1 });
     if (state.mode === 'play' && Math.hypot(player.pos.x - shard.pos.x, player.pos.z - shard.pos.z) < 2.2) revealEmberRoad();
   }
-  updateReveal(dt);
+  updateReveal(dt); props.tick(time);
   village.update(dt, time);
   if ((shadowT -= dt) <= 0) { shadowT = 1; shadowPass(state.indoor ? interiors.rooms[state.indoor].scene : scene); }
   followSun(camTarget.x, camTarget.y, camTarget.z);
