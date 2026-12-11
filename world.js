@@ -54,8 +54,9 @@ export const GEO = {
     { id: 'bakery', x: -11, z: 18, rot: Math.PI - 0.35, w: 5.6, d: 4.4 },
     { id: 'empty', x: 15, z: 16, rot: Math.PI + 0.45, w: 4.4, d: 3.8 },
   ],
-  // smaller things that need level ground: the Lost & Found board, the well, Ida's chalkboard, Fen's millpond
-  spots: { board: { x: 1.2, z: 14.4, r: 1.8 }, well: { x: 10.5, z: 7.5, r: 1.9 }, school: { x: -19.5, z: 8, r: 2.4 } },
+  // smaller things that need level ground: the well, Ida's chalkboard, Fen's millpond
+  spots: { well: { x: 10.5, z: 7.5, r: 1.9 }, school: { x: -19.5, z: 8, r: 2.4 } },
+  board: { x: 0.3, z: 11.2 }, // on the square's cobbles, by the south-east lamp
   pond: { x: -26, z: 13, r: 3.2 },
 };
 // flat pads the village sits on (also protected from spell damage)

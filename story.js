@@ -26,7 +26,7 @@ export function createVillage(ctx) {
   const sq = GEO.square, sqY = groundAt(sq.x, sq.z);
   const statuePos = new THREE.Vector3(sq.x, sqY, sq.z);
   const STUMP = { x: -38, z: 22 };
-  const BOARD = GEO.spots.board, WELL = GEO.spots.well, SCHOOL = GEO.spots.school, POND = { ...GEO.pond, y: 0 };
+  const BOARD = GEO.board, WELL = GEO.spots.well, SCHOOL = GEO.spots.school, POND = { ...GEO.pond, y: 0 };
   const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
   const houses = {};
   let townMeshes = [], smokeAt = [], moteStar = null;
@@ -144,7 +144,7 @@ export function createVillage(ctx) {
     maple: { home: { x: -10.8, z: 6.8 }, r: 2.8 },
     bun: { home: { x: sq.x, z: sq.z }, r: 2.4, orbit: 0 },
     hettie: { home: { x: -8.6, z: 14.2 }, r: 2.8 },
-    pudding: { home: { x: -1.2, z: 16.4 } },
+    pudding: { home: { x: -1.6, z: 13.2 } },
     clover: { home: { x: -7.4, z: 15.4 } }, pea: { home: { x: -6.5, z: 15.9 } },
     ida: { home: { x: -18.2, z: 9.8 } },
     fen: { home: { x: POND.x + 2.4, z: POND.z + 2.6 } },
