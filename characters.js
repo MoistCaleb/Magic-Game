@@ -47,7 +47,8 @@ export function makeMantis(K) {
   const legs = [];
   for (const [z, s] of [[0.05, 1], [0.05, -1], [-0.32, 1], [-0.32, -1]]) {
     const hip = V(0.1 * s, 0.72, z), knee = V(0.46 * s, 0.98, z + (z > 0 ? 0.12 : -0.12)), foot = V(0.62 * s, 0.02, z + (z > 0 ? 0.22 : -0.26));
-    const leg = new THREE.Group(); leg.add(K.limb(hip, knee, 0.035, green), K.limb(knee, foot, 0.03, green)); body.add(leg); legs.push(leg);
+    const leg = new THREE.Group(); leg.position.copy(hip); knee.sub(hip); foot.sub(hip); // pivot at the hip, so a stride swings the foot and the leg stays on
+    leg.add(K.mesh(new THREE.SphereGeometry(0.045, 8, 6), green), K.limb(V(0, 0, 0), knee, 0.035, green), K.limb(knee, foot, 0.03, green)); body.add(leg); legs.push(leg);
   }
   // abdomen (curls up a little) with folded wings on top
   const abd = new THREE.Group(); abd.position.set(0, 0.78, -0.12); body.add(abd);
@@ -114,7 +115,7 @@ export function animMantis(m, dt, time, speed, mood = 'idle') {
   const moving = Math.min(1, speed / 6);
   m.step += dt * 15 * moving;
   const hop = Math.abs(Math.sin(m.step)) * moving;
-  m.body.position.y = hop * 0.3;
+  m.body.position.y = hop * 0.18;
   m.body.rotation.x = moving * 0.25 - hop * 0.1;
   for (let i = 0; i < 4; i++) m.legs[i].rotation.x = Math.sin(m.step + (i % 2) * Math.PI + (i > 1 ? Math.PI / 2 : 0)) * 0.4 * moving;
   m.abd.rotation.x = Math.sin(time * 2.2) * 0.04 + hop * 0.15;
