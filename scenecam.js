@@ -98,6 +98,12 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
         if (P && sc.partner !== s.ids[0] && P.p.distanceTo(T.p) < mote.p.distanceTo(T.p) - 0.5) E = P;
         head(E, a); head(T, b);
         d.subVectors(b, a).setY(0); const far = d.length(); if (far < 0.3) fwd(E.yaw, d); d.normalize(); side.crossVectors(UP, d);
+        if (T.flat && far < 4.5) { // a notice board: square on to its face, with Mote at the edge of it
+          fwd(T.yaw, d); head(mote, a); side.crossVectors(UP, d); // the side with the notes on
+          const sm = Math.sign((a.x - b.x) * side.x + (a.z - b.z) * side.z) || 1;
+          wantPos.copy(b).addScaledVector(d, 4.4).addScaledVector(side, sm * 1.6).addScaledVector(UP, 0.5);
+          wantLook.copy(b).addScaledVector(UP, -0.5).addScaledVector(side, sm * 0.5); return true;
+        }
         const big = Math.max(0, T.h - 2); // a windmill, a statue: stand well back so it fits
         if (far < 3.4 + big * 1.5) { // standing right at it: step back behind them and look past
           const back = Math.max(far + 3.2, 4 + big * 2.4); // off to one side of them, so it isn't the back of their hat
@@ -106,7 +112,7 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
         }
         if (far > 20) a.y += Math.min((far - 20) * 0.12, 4); // a view from a hill: up over the rim and the near trees
         if (far > 40) b.lerpVectors(a, b, 40 / far); // and no further than the fog lets anyone see
-        if (E === mote) wantPos.copy(a).addScaledVector(d, 0.9).addScaledVector(side, -1.1).addScaledVector(UP, 0.4); // about where his eyes are
+        if (E === mote) wantPos.copy(a).addScaledVector(d, -1.2).addScaledVector(side, -2.0).addScaledVector(UP, 0.4); // over his shoulder, wide enough that he stays in the shot
         else wantPos.copy(a).addScaledVector(d, 1.6).addScaledVector(side, -0.5).addScaledVector(UP, 0.6); // past the brim of someone else's hat
         wantLook.copy(b).addScaledVector(d, -Math.min(far * 0.3, 2)).addScaledVector(UP, Math.min(far * 0.12, 1.5));
         return true;
@@ -229,6 +235,9 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     return true;
   }
   const SWING = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0], [1.0, 0], [-1.0, 0], [0.7, 1.5], [-0.7, 1.5], [1.3, 0], [-1.3, 0], [1.7, 0], [-1.7, 0], [1.2, 1.5], [-1.2, 1.5], [1.57, 2.5], [-1.57, 2.5], [2.1, 0], [-2.1, 0], [0, 2.5], [0.35, 2.5], [-0.35, 2.5], [Math.PI, 0], [2.8, 0], [-2.8, 0], [0, 6], [1.4, 4], [-1.4, 4], [2.4, 4], [-2.4, 4]];
+  const moteInShot = () => { const s = sc.shot; if (!s || s.type === 'low') return false;
+    return s.type === 'look' || s.type === 'back' || s.type === 'up' || s.type === 'follow' || !s.ids.length || s.ids.includes('mote'); };
+  const MOTE_CLEAR = 2.45; // the game hides Mote inside 2.3 m of his head
   const best = new THREE.Vector3(), pivot = new THREE.Vector3();
   function unblock() {
     const s = sc.shot; if (!s) return;
@@ -295,6 +304,12 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     const k = cut ? 1 : 1 - Math.exp(-dt * (shooting ? speed : 4));
     cut = false;
     sc.pos.lerp(wantPos, k); sc.look.lerp(wantLook, k);
+    if (shooting && moteInShot()) { // when he's meant to be in it, never so near Mote that the game has to hide him (on the way between shots, too)
+      // (a close-up of somebody else is from his side of the table: there the game hiding him is the point)
+      const m = resolve('mote');
+      if (m) { const hx = sc.pos.x - m.p.x, hy = sc.pos.y - (m.p.y + 1.6), hz = sc.pos.z - m.p.z, r = Math.hypot(hx, hy, hz);
+        if (r < MOTE_CLEAR) { const hr = Math.hypot(hx, hz) || 1e-3, need = Math.sqrt(Math.max(0, MOTE_CLEAR * MOTE_CLEAR - hy * hy)) + 0.01; sc.pos.x = m.p.x + hx / hr * need; sc.pos.z = m.p.z + hz / hr * need; } }
+    }
     if (!shooting && sc.pos.distanceToSquared(gPos) < 0.01 && sc.look.distanceToSquared(gLook) < 0.01) { sc.active = false; return false; }
     return true;
   };

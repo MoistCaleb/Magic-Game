@@ -106,20 +106,23 @@ export function features(pts) {
     maxTurn = Math.max(maxTurn, t);
     turns.push(t);
   }
-  let corners = 0;
+  let corners = 0, soft = 0; // sharp corners, and corners a quick hand rounds off a bit
   for (let i = 0; i < turns.length; i++) if (turns[i] > 1.6 && (i === 0 || turns[i - 1] <= 1.6)) corners++;
+  for (let i = 0; i < turns.length; i++) if (turns[i] > 1.15 && (i === 0 || turns[i - 1] <= 1.15)) soft++;
   let cx = 0, cy = 0; for (const p of pts) { cx += p.x; cy += p.y; } cx /= pts.length; cy /= pts.length;
   const q = Math.floor(pts.length / 4), rad = p => Math.hypot(p.x - cx, p.y - cy);
   let r0 = 0, r1 = 0; for (let i = 0; i < q; i++) { r0 += rad(pts[i]); r1 += rad(pts[pts.length - 1 - i]); }
   const radialRatio = Math.max(r0, r1) / Math.max(1e-6, Math.min(r0, r1));
-  return { winding: Math.abs(winding), maxTurn, radialRatio, corners };
+  return { winding: Math.abs(winding), maxTurn, radialRatio, corners, soft };
 }
 
 /**
  * @param {{x:number,y:number}[]} raw screen-space points
+ * @param {(name:string)=>boolean} [known] the runes Mote's hand remembers: a rough shape goes to one of
+ *   those first, so a wobbly triangle isn't read as some rune he hasn't learned yet
  * @returns {null | {name:string, score?:number, dir?:{x:number,y:number}}}
  */
-export function recognize(raw) {
+export function recognize(raw, known) {
   if (raw.length < 3) return null;
   const L = pathLength(raw);
   if (L < 35) return null;
@@ -135,16 +138,30 @@ export function recognize(raw) {
     const d = avgDist(n, t.pts);
     if (!(d >= bestBy[t.name])) bestBy[t.name] = d;
   }
-  let name = Object.keys(bestBy).reduce((x, y) => (bestBy[x] <= bestBy[y] ? x : y));
-  if (f.corners <= 1 && bestBy.earth < 0.2 && f.winding < 1.4 * Math.PI) return { name: 'earth', score: bestBy.earth, q: bestBy.earth / 0.2 };
-  // Circle vs star: stars have sharp corners (at least 4 of the 5 tips), circles none.
-  if (name === 'meteor' || name === 'nova' || name === 'fireball') {
-    if (f.corners >= 4) name = 'meteor';
-    else if (f.corners >= 2 && bestBy.fireball < 0.26) name = 'fireball'; // a closed shape with corners: the triangle
-    else name = f.maxTurn > 1.4 ? 'fizzle' : 'nova';
-  }
-  if (name === 'fizzle' || bestBy[name] > MAX_DIST[name]) return { name: 'fizzle', score: bestBy[name], q: 9 };
-  return { name, score: bestBy[name], q: bestBy[name] / MAX_DIST[name] };
+  const closed = straight < 0.15; // it comes back round to where it started
+  const decide = (ok) => {
+    const keys = Object.keys(bestBy).filter(ok);
+    if (!keys.length) return { name: 'fizzle', q: 9 };
+    let name = keys.reduce((x, y) => (bestBy[x] <= bestBy[y] ? x : y));
+    if (ok('earth') && f.corners <= 1 && bestBy.earth < 0.2 && f.winding < 1.4 * Math.PI) return { name: 'earth', score: bestBy.earth, q: bestBy.earth / 0.2 };
+    // a closed shape that turns once round with two or three sharp corners is a triangle, however lopsided
+    // (the corner it starts and ends on isn't counted, so that's two: a square has three)
+    if (ok('fireball') && closed && f.soft === 2 && f.corners <= 2 && f.winding > 1.0 * Math.PI && f.winding < 2.7 * Math.PI && bestBy.fireball < 0.34)
+      return { name: 'fireball', score: bestBy.fireball, q: Math.min(0.6, bestBy.fireball / 0.34) };
+    // Circle vs star: stars have sharp corners (at least 4 of the 5 tips), circles none.
+    if (name === 'meteor' || name === 'nova' || name === 'fireball') {
+      if (f.corners >= 4 && ok('meteor')) name = 'meteor';
+      else if (f.corners >= 2 && ok('fireball') && bestBy.fireball < 0.28) name = 'fireball'; // a closed shape with corners: the triangle
+      else if (f.maxTurn <= 1.4 && ok('nova')) name = 'nova';
+      else name = 'fizzle';
+    }
+    if (name === 'fizzle' || bestBy[name] > MAX_DIST[name] * (name === 'fireball' ? 1.15 : 1)) return { name: 'fizzle', score: bestBy[name], q: 9 };
+    return { name, score: bestBy[name], q: bestBy[name] / MAX_DIST[name] };
+  };
+  const mine = decide(known || (() => true));
+  if (mine.name !== 'fizzle' || !known) return mine;
+  const any = decide(() => true); // nothing he knows: is it a rune he hasn't remembered yet?
+  return any.name !== 'fizzle' && !known(any.name) ? any : mine;
 }
 
 /**
@@ -153,19 +170,21 @@ export function recognize(raw) {
  * single rune do we look for the point where one rune ends and the next begins.
  * Returns the recognize() result, plus `combo: firstSpell` and `pts` (the second rune's points) for combos.
  */
-export function recognizeStroke(raw) {
-  const whole = recognize(raw);
+export function recognizeStroke(raw, known) {
+  const whole = recognize(raw, known);
   if (!whole || whole.name === 'ult') return whole;
-  if (whole.name !== 'fizzle' && whole.q < 0.7) return whole;
+  const wholeOk = whole.name !== 'fizzle' && (!known || known(whole.name));
+  if (wholeOk && whole.q < 0.8) return whole;
   const dense = resample(raw, 90);
   let best = null;
   for (let i = 16; i <= 74; i++) {
     const A = dense.slice(0, i + 1), B = dense.slice(i);
-    const a = recognize(A); if (!a || a.name === 'fizzle' || a.name === 'ult') continue;
-    const b = recognize(B); if (!b || b.name === 'fizzle' || b.name === 'ult' || b.name === a.name) continue;
+    const a = recognize(A, known); if (!a || a.name === 'fizzle' || a.name === 'ult' || (known && !known(a.name))) continue;
+    const b = recognize(B, known); if (!b || b.name === 'fizzle' || b.name === 'ult' || b.name === a.name || (known && !known(b.name))) continue;
     const q = Math.max(a.q, b.q);
     if (!best || q < best.q) best = { ...b, combo: a.name, q, pts: B, at: i / 89 };
   }
-  if (best && best.q < (whole.name === 'fizzle' ? 0.9 : 0.55)) return best;
+  // a combo has to read clearly, and much better than the stroke does as one rune
+  if (best && best.q < (wholeOk ? Math.min(0.45, whole.q * 0.5) : 0.9)) return best;
   return whole;
 }

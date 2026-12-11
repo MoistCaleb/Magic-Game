@@ -1475,7 +1475,7 @@ function screenToGround(x, y) {
 function finishStroke(cancelled) {
   const pts = draw.pts;
   if (cancelled || pts.length < 2) return;
-  const res = recognize(pts);
+  const res = recognize(pts, knows);
   if (!res) return; // tap
   if (state.indoor) { // not in somebody's house
     fading.push({ pts, t: 0, color: '#776a99', glow: '#3a2e5a' });

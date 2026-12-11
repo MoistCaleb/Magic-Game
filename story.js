@@ -352,7 +352,7 @@ export function createVillage(ctx) {
     if (id === 'mote') return { p: motePt.set(player.pos.x, state.indoor ? 0 : groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
     if (id === 'whiskers' || id === 'cat') return { p: cat.pos, h: HEAD.whiskers, yaw: cat.group.rotation.y };
     if (npcs[id]) return { p: npcs[id].pos, h: HEAD[id] || 1.5, yaw: npcs[id].v.group.rotation.y };
-    const pl = !state.indoor && PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
+    const pl = !state.indoor && PLACES()[id]; if (pl) return id === 'board' ? { p: pl, h: HEAD.board, yaw: Math.atan2(statuePos.x - BOARD.x, statuePos.z - BOARD.z), flat: true } : { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
     const tg = targets.find(t => t.id === id); if (tg) return { p: tg.at(), h: 1.2, yaw: 0 };
     return null;
   };
@@ -644,9 +644,9 @@ export function createVillage(ctx) {
         ['glasses', 'LOST: reading spectacles. Not the ones I am wearing. -Ida (schoolhouse)', "Ida's spectacles"],
       ];
       const first = !(flags.talks?.board), seen = (flags.talks ||= {}).board = (flags.talks.board || 0) + 1;
-      const lines = [L('n', 'The Lost & Found board.', { cam: 'close board' })];
+      const lines = [L('n', 'The Lost & Found board.', { cam: 'look board' })];
       for (const [id, text] of notes) lines.push(L('n', Q.stage(id) >= 100 ? text.replace('LOST:', 'FOUND:') + '  (thank you Mote!!)' : text));
-      lines.push(L('n', 'LOST: my name.', { cam: 'close board push', slow: first }));
+      lines.push(L('n', 'LOST: my name.', { cam: 'look board push', slow: first }));
       if (first) lines.push(L('n', 'The last one is in your handwriting.'), L('n', "You don't remember writing it."));
       const open = notes.filter(([id]) => !Q.stage(id));
       if (open.length) {
@@ -1025,7 +1025,8 @@ export function createVillage(ctx) {
       const isNpc = (w) => npcs[w] || w === 'whiskers' || ext.npcs?.[w];
       // the shot: the line's own direction, else frame whoever's speaking with Mote
       if (line.cam) shot = line.cam;
-      else if (line.who !== 'mote' && line.who !== 'n' && isNpc(line.who)) shot = !shot || shot.startsWith('two') ? `two ${line.who} mote` : `close ${line.who}`;
+      else if (line.who !== 'mote' && line.who !== 'n' && isNpc(line.who)) shot = !shot || (shot.startsWith('two') && !shot.startsWith(`two ${line.who} `)) ? `two ${line.who} mote` : `close ${line.who}`;
+      else if (line.who === 'mote' && shot && /^(two|close) /.test(shot) && !/^close mote/.test(shot) && isNpc(partner)) shot = 'close mote'; // his turn: his face
       else if (!shot) shot = isNpc(partner) ? `two ${partner} mote` : (!state.indoor && PLACES()[partner]) || targets.some(t => t.id === partner && t.room) ? `look ${partner}` : 'close mote';
       sceneCam.set(shot);
     });
