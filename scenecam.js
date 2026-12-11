@@ -202,10 +202,11 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
         rel.subVectors(hp, pos); const dv = rel.length();
         const r = o.r || 0.3 + o.h * 0.25; if (dv < r * 1.1) { bad += 4; continue; } // the lens is inside them
         const rad = Math.atan(r / dv);
-        if (close) { // a close-up: nobody else anywhere near the frame
+        if (close) { // a close-up: nobody between the lens and the face; someone beside them is just company
           if (dv > ds + 2.5) continue;
           const ang = Math.acos(Math.max(-1, Math.min(1, rel.dot(seg) / dv))) - rad;
-          if (ang < 0.68) bad += (0.68 - ang) / 0.68 * (dv < ds ? 1.5 : 0.6);
+          if (dv < ds - 0.4) { if (ang < 0.68) bad += (0.68 - ang) / 0.68 * 1.5; }
+          else if (ang < 0.12) bad += (0.12 - ang) / 0.12 * 0.4; // right behind their head
           continue;
         }
         // wider shots: bystanders may stand about; they mustn't cover a face, or loom huge in the foreground
