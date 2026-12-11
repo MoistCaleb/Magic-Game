@@ -191,7 +191,7 @@ class Chunk {
     g.setAttribute('heat', this.aHeat); g.setAttribute('scorch', this.aScorch); g.setAttribute('frost', this.aFrost);
     g.setIndex(this.world.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.x0 + CHUNK / 2, 0, this.z0 + CHUNK / 2), CHUNK * 0.75 + 30);
-    this.mesh = new THREE.Mesh(g, this.world.material);
+    this.mesh = new THREE.Mesh(g, this.world.material); this.mesh.receiveShadow = true; this.mesh.userData.sh = true; // the ground takes shadows, never casts them
     this._normals(0, SEG);
     this.dirty0 = Infinity; this.dirty1 = -Infinity;
     return this.mesh;

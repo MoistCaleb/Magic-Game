@@ -61,11 +61,32 @@ if (isTouch) {
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-const hemi = new THREE.HemisphereLight(0x8f98e8, 0x3a2a3a, 1.0);
+const hemi = new THREE.HemisphereLight(0x8f98e8, 0x2a1e30, 0.75); // less fill, so the sun can model things
 scene.add(hemi);
-const moon = new THREE.DirectionalLight(0xffc6a0, 2.2); // low dusk sun
-moon.position.set(8, 20, 6);
-scene.add(moon);
+const moon = new THREE.DirectionalLight(0xffc6a0, 2.9); // low dusk sun, long shadows
+const SUN_DIR = new THREE.Vector3(16, 15, 9).normalize();
+moon.position.copy(SUN_DIR).multiplyScalar(40);
+// one soft shadow map that follows Mote around: it's what puts everything on the ground
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+moon.castShadow = true;
+moon.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
+Object.assign(moon.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.05; moon.shadow.radius = 3;
+scene.add(moon, moon.target);
+// anything solid casts and receives; glows, ink outlines and see-through things don't
+function shadowPass(root) {
+  root.traverse(o => {
+    if (!o.isMesh || o.userData.sh) return; o.userData.sh = true;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || m.transparent || m.side === THREE.BackSide || m.isMeshBasicMaterial || m.isSpriteMaterial || m.isPointsMaterial) return;
+    o.receiveShadow = true; o.castShadow = !o.userData.noCast;
+  });
+}
+function followSun(x, y, z) {
+  const s = 52 / (isTouch ? 1024 : 2048); // snap to shadow texels so edges don't crawl
+  x = Math.round(x / s) * s; z = Math.round(z / s) * s;
+  moon.target.position.set(x, y, z); moon.position.set(x, y, z).addScaledVector(SUN_DIR, 40);
+}
 
 // Pool of point lights (fixed count avoids shader recompiles)
 const lightPool = [];
@@ -1716,6 +1737,7 @@ const weather = createWeather({
 const ROBE_DRY = new THREE.Color(0x4f55e0), ROBE_WET = new THREE.Color(0x2c2f8a), WX_FOG = new THREE.Color(0x3a4256), WX_BG = new THREE.Color(0x2a3040), WX_ASH = new THREE.Color(0x4a3634);
 const lookFog = new THREE.Color(0x3a3062), lookBg = new THREE.Color(0x2b2452), DUSK = new THREE.Color(0x120e2a);
 const camTarget = new THREE.Vector3();
+let shadowT = 0;
 const ORB_IDLE = new THREE.Color(2, 3.5, 8);
 const want = new THREE.Vector3();
 const toPlayer = new THREE.Vector3();
@@ -1868,6 +1890,8 @@ function update(dtReal) {
   }
   updateReveal(dt);
   village.update(dt, time);
+  if ((shadowT -= dt) <= 0) { shadowT = 1; shadowPass(state.indoor ? interiors.rooms[state.indoor].scene : scene); }
+  followSun(camTarget.x, camTarget.y, camTarget.z);
   ember.update(dt);
   road.update(dt, time);
   quests.update(dtReal);
