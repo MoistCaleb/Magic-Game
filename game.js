@@ -86,7 +86,7 @@ const groundAt = (x, z) => world.heightAt(x, z);
 // Remembered land: the crater around Brambleford, and the old road east until it fades into mist.
 const ROAD_KNOWN = (() => { for (let d = 0; d < ROAD_LENGTH; d++) { const p = roadPoint(d); if (Math.hypot(p.x, p.z) > 86) return d; } return ROAD_LENGTH; })();
 world.addArea(GEO.crater.x, GEO.crater.z, 80);
-const oldRoad = world.addRoad(GEO.road, 10, ROAD_KNOWN);
+const oldRoad = world.addRoad(GEO.road, 18, ROAD_KNOWN); // wide enough that the soft mist edge never closes over the middle
 const emberArea = world.addArea(GEO.ember.x, GEO.ember.z, GEO.ember.r + 8, 0);
 world.stream(GEO.home.x, GEO.home.z, true);
 const TOON_GRAD = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);

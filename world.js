@@ -54,9 +54,13 @@ export const GEO = {
     { id: 'bakery', x: -11, z: 18, rot: Math.PI - 0.35, w: 5.6, d: 4.4 },
     { id: 'empty', x: 15, z: 16, rot: Math.PI + 0.45, w: 4.4, d: 3.8 },
   ],
+  // smaller things that need level ground: the Lost & Found board, the well, Ida's chalkboard, Fen's millpond
+  spots: { board: { x: 1.2, z: 14.4, r: 1.8 }, well: { x: 10.5, z: 7.5, r: 1.9 }, school: { x: -19.5, z: 8, r: 2.4 } },
+  pond: { x: -26, z: 13, r: 3.2 },
 };
 // flat pads the village sits on (also protected from spell damage)
-export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 }))];
+export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 })),
+  ...Object.values(GEO.spots), { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
 export function padProtect(x, z) { // 0 on a pad (no deformation), 1 away from them
   let k = 1;
   for (const p of PADS) { const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2); if (d < p.r + 3) k = Math.min(k, smooth(p.r, p.r + 3, d)); }
@@ -112,7 +116,12 @@ export function baseGround(x, z) {
   let pw = 0, ph = 0, pm = 0; // blend overlapping pads by weight so neither cuts into the other
   for (const p of PADS) {
     const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2);
-    if (d < p.r + 4) { if (p.h === undefined) p.h = padLevel(p); const w = smooth(p.r + 4, p.r, d); pw += w; ph += w * p.h; pm = Math.max(pm, w); }
+    if (d < p.r + 4) {
+      if (p.h === undefined) p.h = padLevel(p);
+      const w = smooth(p.r + 4, p.r, d), wk = w ** 6; // a pad you're standing in wins outright, so its floor stays level
+      let lv = p.h; if (p.sink && d < p.sink.r) lv -= p.sink.depth * (1 - (d / p.sink.r) ** 2); // the pond's bowl
+      pw += wk; ph += wk * lv; pm = Math.max(pm, w);
+    }
   }
   if (pw > 0) h += (ph / pw - h) * pm;
   return { h, road: bed, ember: emb, n: n2 };

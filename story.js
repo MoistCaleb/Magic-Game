@@ -26,7 +26,7 @@ export function createVillage(ctx) {
   const sq = GEO.square, sqY = groundAt(sq.x, sq.z);
   const statuePos = new THREE.Vector3(sq.x, sqY, sq.z);
   const STUMP = { x: -38, z: 22 };
-  const BOARD = { x: 1.2, z: 14.4 }, WELL = { x: 10.5, z: 7.5 }, SCHOOL = { x: -19.5, z: 8 }, POND = { x: -26, z: 13, r: 3.2, y: 0 };
+  const BOARD = GEO.spots.board, WELL = GEO.spots.well, SCHOOL = GEO.spots.school, POND = { ...GEO.pond, y: 0 };
   const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
   const houses = {};
   let townMeshes = [], smokeAt = [], moteStar = null;
@@ -102,12 +102,11 @@ export function createVillage(ctx) {
       statics.push(cb); colliders.push({ x: SCHOOL.x, z: SCHOOL.z, rot: 0.6, hw: 0.9, hd: 0.2 });
     }
     {
-      let lo = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; lo = Math.min(lo, groundAt(POND.x + Math.cos(a) * POND.r, POND.z + Math.sin(a) * POND.r)); }
-      lo = Math.min(lo, groundAt(POND.x, POND.z)); POND.y = lo + 0.12;
+      POND.y = groundAt(POND.x + POND.r, POND.z) - 0.18; // just under the rim of its bowl, so the shore is a real shoreline
       const water = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 28), K.toon(tier >= 3 ? 0x3a5a3a : 0x4a7ac8, 0.3)); water.rotation.x = -Math.PI / 2; water.position.set(POND.x, POND.y, POND.z); scene.add(water);
-      const bank = new THREE.Mesh(new THREE.RingGeometry(POND.r - 0.05, POND.r + 0.5, 28), K.toon(0x8a7c6c, 0.1)); bank.rotation.x = -Math.PI / 2; bank.position.set(POND.x, POND.y + 0.02, POND.z); scene.add(bank);
+      const bank = new THREE.Mesh(new THREE.RingGeometry(POND.r - 0.25, POND.r + 0.45, 28), K.toon(0x8a7c6c, 0.1)); bank.rotation.x = -Math.PI / 2; bank.position.set(POND.x, groundAt(POND.x + POND.r, POND.z) + 0.03, POND.z); scene.add(bank);
       // somebody's rod, out in the middle of the water, for years
-      const rod = K.limb(new THREE.Vector3(POND.x + 0.4, POND.y - 0.2, POND.z - 0.3), new THREE.Vector3(POND.x - 0.5, POND.y + 1.7, POND.z + 0.5), 0.025, K.toon(0x8a5a32)); scene.add(rod);
+      const rod = K.limb(new THREE.Vector3(POND.x + 0.4, POND.y - 0.5, POND.z - 0.3), new THREE.Vector3(POND.x - 0.5, POND.y + 1.7, POND.z + 0.5), 0.025, K.toon(0x8a5a32)); scene.add(rod);
       statics.push(water, bank, rod); colliders.push({ x: POND.x, z: POND.z, rot: 0, hw: POND.r * 0.8, hd: POND.r * 0.8 });
     }
     moteStar = houses.mote.group.userData.star;
@@ -226,7 +225,8 @@ export function createVillage(ctx) {
     if (npcs[id]) return { p: npcs[id].pos, h: HEAD[id] || 1.5, yaw: npcs[id].v.group.rotation.y };
     const pl = PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
     return null;
-  }, groundAt, (pt) => { // inside a cottage, the statue or a lamp post
+  }, groundAt, (pt) => { // inside a cottage, the statue, a lamp post, or somebody
+    for (const id in npcs) { const q = npcs[id].pos; if ((pt.x - q.x) ** 2 + (pt.z - q.z) ** 2 < 0.8 && pt.y < q.y + (HEAD[id] || 1.5) + 0.5) return true; }
     if (pt.y > groundAt(pt.x, pt.z) + 5.5) return false;
     for (const c of colliders) {
       const dx = pt.x - c.x, dz = pt.z - c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
