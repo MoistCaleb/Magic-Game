@@ -52,9 +52,15 @@ export function createSceneCam(resolve, groundAt, blocked = () => false) {
         const other = (s.ids[0] === 'mote' || !s.ids[0]) ? subj(sc.partner) : mote;
         if (other && other !== A) d.subVectors(other.p, A.p).setY(0); else fwd(A.yaw, d);
         if (d.lengthSq() < 1e-4) fwd(A.yaw, d);
-        d.normalize(); side.crossVectors(UP, d);
-        const dist = (2.8 + A.h * 0.6) * pushK;
-        wantPos.copy(a).addScaledVector(d, dist).addScaledVector(side, dist * 0.55).addScaledVector(UP, 0.3);
+        d.normalize();
+        { // in front of their face, leaning toward whoever they're talking to
+          const fx = Math.sin(A.yaw), fz = Math.cos(A.yaw);
+          if (fx * d.x + fz * d.z < 0.3) { d.x = d.x * 0.35 + fx; d.z = d.z * 0.35 + fz; d.normalize(); }
+        }
+        side.crossVectors(UP, d);
+        // tight and well off the line, so whoever they're talking to (Mote's big head, usually) is out of frame beside the lens
+        const dist = (1.9 + A.h * 0.45) * pushK;
+        wantPos.copy(a).addScaledVector(d, dist * 0.6).addScaledVector(side, dist * 0.8).addScaledVector(UP, -0.25); // eye level: under a hat brim, not on top of it
         wantLook.copy(a).addScaledVector(UP, -0.12);
         return true;
       }
@@ -63,7 +69,7 @@ export function createSceneCam(resolve, groundAt, blocked = () => false) {
         d.subVectors(b, a).setY(0); const sep = Math.max(1, d.length()); d.normalize();
         side.crossVectors(UP, d); if (side.z < 0) side.negate();
         const mid = a.clone().add(b).multiplyScalar(0.5);
-        const dist = (sep * 1.1 + 4.4) * pushK;
+        const dist = (Math.min(sep, 6) * 1.1 + 4.4) * pushK;
         wantPos.copy(mid).addScaledVector(side, dist).addScaledVector(UP, 0.7 + dist * 0.12);
         wantLook.copy(mid).addScaledVector(UP, -0.25);
         return true;
@@ -79,9 +85,17 @@ export function createSceneCam(resolve, groundAt, blocked = () => false) {
       }
       case 'look': { // over Mote's shoulder at something
         const T = S[0]; if (!T) return false;
-        head(mote, a); head(T, b);
-        d.subVectors(b, a).setY(0); const far = d.length(); d.normalize(); side.crossVectors(UP, d);
-        wantPos.copy(a).addScaledVector(d, 0.9).addScaledVector(side, -1.1).addScaledVector(UP, 0.4); // about where his eyes are
+        // whoever is nearer the thing lends their eyes: Mote, or the person showing it to him (so Fen's hat isn't the shot)
+        let E = mote; const P = sc.partner && sc.partner !== 'mote' && subj(sc.partner);
+        if (P && sc.partner !== s.ids[0] && P.p.distanceTo(T.p) < mote.p.distanceTo(T.p) - 0.5) E = P;
+        head(E, a); head(T, b);
+        d.subVectors(b, a).setY(0); const far = d.length(); if (far < 0.3) fwd(E.yaw, d); d.normalize(); side.crossVectors(UP, d);
+        if (far < 3.4) { // standing right at it: step back behind them and look past
+          wantPos.copy(b).addScaledVector(d, -(far + 3.2)).addScaledVector(side, -1.5).addScaledVector(UP, 1.4);
+          wantLook.copy(b); return true;
+        }
+        if (E === mote) wantPos.copy(a).addScaledVector(d, 0.9).addScaledVector(side, -1.1).addScaledVector(UP, 0.4); // about where his eyes are
+        else wantPos.copy(a).addScaledVector(d, 1.6).addScaledVector(side, -0.5).addScaledVector(UP, 0.6); // past the brim of someone else's hat
         wantLook.copy(b).addScaledVector(d, -Math.min(far * 0.3, 2)).addScaledVector(UP, Math.min(far * 0.12, 1.5));
         return true;
       }
@@ -119,22 +133,60 @@ export function createSceneCam(resolve, groundAt, blocked = () => false) {
 
   // is the line from the subject to the lens clear of buildings?
   const q = new THREE.Vector3();
-  function clear(pos, look) {
+  // ...and of people who aren't in the shot (Mote's big head, a cat wandering through)
+  const seg = new THREE.Vector3(), rel = new THREE.Vector3(), hp = new THREE.Vector3();
+  let blockers = [];
+  function gatherBlockers() {
+    const s = sc.shot; blockers = [];
+    if (!s || s.type === 'look' || s.type === 'low' || s.type === 'back' || s.type === 'up') { // those sit by Mote on purpose
+      if (s && s.type !== 'low') for (const id of new Set(['whiskers', sc.partner])) if (id && id !== 'mote' && !s.ids.includes(id)) { const o = resolve(id); if (o) blockers.push(o); }
+      return;
+    }
+    const inShot = new Set(s.ids.length ? s.ids : ['mote']);
+    for (const id of new Set(['mote', 'whiskers', sc.partner])) if (id && !inShot.has(id) && !(id === 'cat' && inShot.has('whiskers'))) { const o = resolve(id); if (o) blockers.push(o); }
+  }
+  // how badly people who aren't in the shot get in the way: 0 = not at all.
+  // Anyone right on the line is a wall; anyone in the near half of the frame is a big blurry head.
+  function peopleIn(pos, look) {
+    seg.subVectors(look, pos); const ds = seg.length(); if (ds < 1e-3) return 0; seg.multiplyScalar(1 / ds);
+    let bad = 0; const cone = sc.shot.type === 'close' ? 0.68 : 0.3; // a two-shot can have a cat in the corner
+    for (const o of blockers) {
+      for (const f of [0.4, 0.85]) { // body and that enormous head
+        hp.copy(o.p).addScaledVector(UP, o.h * f);
+        rel.subVectors(hp, pos); const dv = rel.length();
+        if (dv > (cone > 0.5 ? ds + 2.5 : ds * 0.8) || dv < 1e-3) continue; // behind the subject (or, in a wider shot, beside them): that's just background
+        const r = 0.3 + o.h * 0.25;
+        const ang = Math.acos(Math.max(-1, Math.min(1, rel.dot(seg) / dv))) - Math.atan(r / dv);
+        if (ang < cone) bad += (cone - ang) / cone * (dv < ds ? 1.5 : 0.6); // in the frame, and big
+      }
+    }
+    return bad;
+  }
+  function wallsClear(pos, look) {
     const n = pos.distanceTo(look);
     for (let i = 1; i <= 10; i++) { q.lerpVectors(look, pos, i / 10); if (n * i / 10 > 2.2 && blocked(q)) return false; } // not the subject's own building
     return true;
   }
-  const SWING = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0], [Math.PI, 0], [2.8, 0], [-2.8, 0], [0, 2.5], [0.35, 2.5], [-0.35, 2.5], [0, 6], [1.4, 0], [-1.4, 0], [1.4, 4], [-1.4, 4], [2.4, 4], [-2.4, 4]];
+  const SWING = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0], [1.0, 0], [-1.0, 0], [0.7, 1.5], [-0.7, 1.5], [1.3, 0], [-1.3, 0], [0, 2.5], [0.35, 2.5], [-0.35, 2.5], [Math.PI, 0], [2.8, 0], [-2.8, 0], [0, 6], [1.4, 4], [-1.4, 4], [2.4, 4], [-2.4, 4]];
+  const best = new THREE.Vector3();
   function unblock() {
     const s = sc.shot; if (!s) return;
+    gatherBlockers();
     const tryAt = (ang, lift) => {
       q.subVectors(wantPos, wantLook); const c = Math.cos(ang), sn = Math.sin(ang);
       const x = q.x * c + q.z * sn, z = -q.x * sn + q.z * c;
       d.set(wantLook.x + x, wantPos.y + lift, wantLook.z + z);
-      return clear(d, wantLook);
+      return wallsClear(d, wantLook) ? peopleIn(d, wantLook) : Infinity;
     };
-    if (s.swing != null && tryAt(s.swing, s.lift)) { wantPos.copy(d); return; }
-    for (const [ang, lift] of SWING) if (tryAt(ang, lift)) { s.swing = ang; s.lift = lift; wantPos.copy(d); return; }
+    // keep the angle it found while it still works, so the camera doesn't hunt about
+    if (s.swing != null && tryAt(s.swing, s.lift) === 0) { wantPos.copy(d); return; }
+    let low = Infinity, bA = 0, bL = 0;
+    for (const [ang, lift] of SWING) {
+      const v = tryAt(ang, lift) + Math.abs(ang) * 0.02 + lift * 0.01; // the straighter shot wins a tie
+      if (v < low) { low = v; bA = ang; bL = lift; best.copy(d); }
+      if (v < 0.06) break;
+    }
+    if (low < Infinity) { s.swing = bA; s.lift = bL; wantPos.copy(best); }
   }
 
   // gPos/gLook: where the gameplay camera would be. Returns true if the scene camera

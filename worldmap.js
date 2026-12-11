@@ -87,6 +87,7 @@ export function createWorldMap(ctx) {
     place(GEO.bramble.x, GEO.bramble.z, 'Bramblewood');
     place(GEO.inn.x, GEO.inn.z, 'The Last Lantern');
     place(GEO.toll.x, GEO.toll.z, 'Toll Bridge');
+    for (const pl of api.places || []) place(pl.x, pl.z, pl.label);
     place(GEO.ember.x, GEO.ember.z, 'Ember Hollow', { big: true, r: 7, color: '#a0401a' });
     // region names, faint, across the land
     g.font = 'italic bold 18px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(58,42,30,.4)';
@@ -121,5 +122,6 @@ export function createWorldMap(ctx) {
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); open(); });
   wrap.addEventListener('pointerdown', e => { if (e.target.closest('.mclose') || e.target === wrap || e.target === cv) close(); });
   addEventListener('keydown', e => { if ((e.code === 'KeyM' || (e.code === 'Escape' && state.mode === 'map')) && !e.repeat) wrap.classList.contains('hidden') ? open() : close(); });
-  return { open, close };
+  const api = { open, close, places: [] };
+  return api;
 }

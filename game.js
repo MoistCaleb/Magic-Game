@@ -16,6 +16,7 @@ import { createEmber } from './ember.js';
 import { createOldRoad } from './oldroad.js';
 import { createTrace } from './trace.js';
 import { createSidePlaces } from './sideplaces.js';
+import { createWilds } from './wilds.js';
 import { createSpellBook } from './spellbook.js';
 import { createWorldMap } from './worldmap.js';
 
@@ -481,6 +482,7 @@ function sfx(type) {
     case 'hurt': tone(160, 50, 0.3, 'sawtooth', 0.25); noise(0.2, 900, 0.3); break;
     case 'fizzle': noise(0.25, 1200, 0.12); tone(300, 120, 0.2, 'triangle', 0.06); break;
     case 'die': tone(500, 100, 0.25, 'square', 0.05); break;
+    case 'bell': tone(330, 326, 2.4, 'sine', 0.28); tone(660, 650, 1.6, 'sine', 0.12); tone(990, 985, 0.9, 'triangle', 0.06); break;
     case 'wave': tone(220, 440, 0.6, 'triangle', 0.12); tone(330, 660, 0.7, 'sine', 0.08); break;
     case 'ultReady': tone(440, 880, 0.5, 'triangle', 0.1); tone(660, 1320, 0.6, 'sine', 0.07); break;
     case 'ultLaunch': tone(900, 120, 0.6, 'sine', 0.15); noise(0.6, 3000, 0.15, 3); break;
@@ -1669,9 +1671,15 @@ const side = createSidePlaces({
   talk: (id, after) => village.talk(id, after), trace: tracer.trace, heal: healPlayer, saveGame: () => saveGame(), sfx, wizard,
   spawn: (t, x, z, o) => makeEnemy(t, x, z, o), banner: (h, d) => banner(h, d), learnSpell: (k) => learnSpell(k),
 });
-Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id) || side.subject(id), ember, scripts: { ...road.scripts, ...side.scripts }, partner: { ...road.partner, ...side.partner }, portraits: road.portraits, npcs: road.talkers });
+const wilds = createWilds({
+  scene, K: EK, groundAt, player, state, flags, quests, P, GEO, L: village.L, world, colliders: village.colliders, addTarget: village.addTarget,
+  talk: (id, after) => village.talk(id, after), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), banner: (h, d) => banner(h, d), sfx, shake,
+  addCoins: side.addCoins, revealing: () => !!reveal, redrawMask: () => world.redrawMask(), cast: (o) => Object.assign(village.cast, o),
+});
+wmap.places = wilds.places;
+Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id) || side.subject(id) || wilds.subject(id), ember, scripts: { ...road.scripts, ...side.scripts, ...wilds.scripts }, partner: { ...road.partner, ...side.partner, ...wilds.partner }, portraits: road.portraits, npcs: road.talkers });
 Object.assign(village.cast, road.castAdd);
-Object.assign(MARKERS, side.markers, { workshop: ember.markers.workshop, inn: road.markers.inn, toll: road.markers.toll });
+Object.assign(MARKERS, side.markers, wilds.markers, { workshop: ember.markers.workshop, inn: road.markers.inn, toll: road.markers.toll });
 // ---- house interiors: through the door and into a room that's far too big for the house
 const inCam = { x: 0, z: 0, snap: true };
 const fadeEl = document.createElement('div');
@@ -2032,6 +2040,7 @@ function update(dtReal) {
   ember.update(dt);
   road.update(dt, time);
   side.update(dt, time);
+  wilds.update(dt, time);
   quests.update(dtReal);
   if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
@@ -2463,4 +2472,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, tracer, book, wmap, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, side, wilds, tracer, book, wmap, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o), stroke: (pts) => { draw.pts = pts; finishStroke(false); } };

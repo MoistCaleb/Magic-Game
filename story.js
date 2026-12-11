@@ -347,7 +347,7 @@ export function createVillage(ctx) {
     pond: new THREE.Vector3(POND.x, POND.y, POND.z), school: new THREE.Vector3(SCHOOL.x, groundAt(SCHOOL.x, SCHOOL.z), SCHOOL.z), hand: PALM, lanterns: lanternMid });
   const motePt = new THREE.Vector3();
   const ext = {}; // other parts of the world (Ember Hollow) hang their camera subjects here
-  const sceneCam = createSceneCam((id) => {
+  const subjectOf = (id) => {
     const ex = ext.subject?.(id); if (ex) return ex;
     if (id === 'mote') return { p: motePt.set(player.pos.x, state.indoor ? 0 : groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
     if (id === 'whiskers' || id === 'cat') return { p: cat.pos, h: HEAD.whiskers, yaw: cat.group.rotation.y };
@@ -355,14 +355,15 @@ export function createVillage(ctx) {
     const pl = !state.indoor && PLACES()[id]; if (pl) return { p: pl, h: HEAD[id] ?? 1, yaw: 0 };
     const tg = targets.find(t => t.id === id); if (tg) return { p: tg.at(), h: 1.2, yaw: 0 };
     return null;
-  }, (x, z) => (state.indoor ? 0 : groundAt(x, z)), (pt) => {
+  };
+  const sceneCam = createSceneCam(subjectOf, (x, z) => (state.indoor ? 0 : groundAt(x, z)), (pt) => {
     if (state.indoor) return ctx.interiors.blocked(ctx.interiors.rooms[state.indoor], pt); // inside a cottage, the statue, a lamp post, or somebody
     for (const id in npcs) { const q = npcs[id].pos; if ((pt.x - q.x) ** 2 + (pt.z - q.z) ** 2 < 0.8 && pt.y < q.y + (HEAD[id] || 1.5) + 0.5) return true; }
     if ((pt.x - cat.pos.x) ** 2 + (pt.z - cat.pos.z) ** 2 < 0.7 && pt.y < cat.pos.y + 1.6) return true;
     if (pt.y > groundAt(pt.x, pt.z) + 5.5) return false;
     for (const c of colliders) {
       const dx = pt.x - c.x, dz = pt.z - c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
-      if (Math.abs(dx * cs - dz * sn) < c.hw + 0.4 && Math.abs(dx * sn + dz * cs) < c.hd + 0.4) return true;
+      if (Math.abs(dx * cs - dz * sn) < c.hw + 0.8 && Math.abs(dx * sn + dz * cs) < c.hd + 0.8) return true; // roofs hang over the walls
     }
     return false;
   });
@@ -1027,7 +1028,14 @@ export function createVillage(ctx) {
     const f = player.facing, bx = Math.sin(f), bz = Math.cos(f);
     let tx = player.pos.x - bx * 1.6 - bz * 1.3, tz = player.pos.z - bz * 1.6 + bx * 1.3;
     if (state.mode === 'dialogue') { // pick a spot beside Mote once, and stay there: Mote turns to face the cat, so a spot that follows his facing chases itself round in circles
-      if (!cat.spot) cat.spot = { x: player.pos.x - bz * 1.6 + bx * 0.6, z: player.pos.z + bx * 1.6 + bz * 0.6 };
+      if (!cat.spot) {
+        // tuck in behind Mote, away from whoever he's talking to, so it isn't in the middle of their shots
+        const pt = sceneCam.partner && !['mote', 'whiskers', 'cat'].includes(sceneCam.partner) ? sceneCam.partner : null;
+        const o = pt && subjectOf(pt);
+        let ux = o ? player.pos.x - o.p.x : 0, uz = o ? player.pos.z - o.p.z : 0; const ul = Math.hypot(ux, uz);
+        if (o && ul > 0.3 && ul < 30) { ux /= ul; uz /= ul; cat.spot = { x: player.pos.x + ux * 1.3 - uz * 1.0, z: player.pos.z + uz * 1.3 + ux * 1.0 }; }
+        else cat.spot = { x: player.pos.x - bz * 1.6 + bx * 0.6, z: player.pos.z + bx * 1.6 + bz * 0.6 };
+      }
       tx = cat.spot.x; tz = cat.spot.z;
     } else cat.spot = null;
     if (fest.on) { tx = sq.x - 1.6; tz = sq.z + 7.1; } // on Lantern Night it sits on Mote's far side from Bun
@@ -1150,7 +1158,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, catHome, catOut, ext, cast, L, pick, HEAD, addTarget: (t) => targets.push(t), npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, catHome, catOut, ext, cast, L, pick, HEAD, addTarget: (t) => targets.push(t), targets, npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     onFrost, iceAt, festival, hangLanterns, pickups, pond, LOSTSPOTS, PALM,
     doors: ['mote', 'maple', 'bakery', 'empty'].map(id => { const h = houses[id], f = facing(h), p = doorSpot(h, 0.6); return { x: p.x, z: p.z, fx: f.x, fz: f.z }; }),
     markers: {
