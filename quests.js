@@ -35,16 +35,24 @@ export const QUESTS = {
     stages: {
       10: { text: 'Whiskers spotted something sparkly past the square, to the northwest. Go and look.', marker: 'shard' },
       20: { text: 'Touching the shard brought an old road back out of the mist. Follow it east.', marker: 'emberGate' },
-      30: { text: 'The road led to Ember Hollow, a scorched bowl that still glows. Explore it, then head home: Lantern Night is coming.', marker: 'ember' },
-      100: { text: 'The road led to Ember Hollow, a scorched bowl that still glows. Something there is waiting. (The story continues in a future update.)' },
+      30: { text: (f) => !f.emberLava ? 'The road led to Ember Hollow, a scorched bowl that still glows. Explore it.' : Object.keys(f.tamsin || {}).length < 3 ? `Someone had a workshop on the island in the lava. Find out who. (${Object.keys(f.tamsin || {}).length}/3 notebooks)` : 'Something in the spiral is waiting for its master. Go back to the middle of the workshop.', marker: (f) => f.emberLava ? 'workshop' : 'ember' },
+      40: { text: 'Her name was Tamsin Reed. Head home to Brambleford: Lantern Night is coming, and the village is waiting.', marker: 'home' },
+      100: { text: 'You remembered the light, and what it cost. The village does not know. Yet.' },
     },
   },
   lantern: {
     title: 'Lantern Night', main: true,
     stages: {
-      10: { text: (f) => `Lantern Night is coming, and Mayor Pudding wants help getting ready. Help the village find what it has lost: the Lost & Found board is in the square. (${lostFound(f)}/4 found)${(f.quests?.glimmer || 0) < 30 ? ' And see where the old road goes.' : ''}`, marker: 'board' },
+      10: { text: (f) => `Lantern Night is coming, and Mayor Pudding wants help getting ready. Help the village find what it has lost: the Lost & Found board is in the square. (${lostFound(f)}/4 found)${(f.quests?.glimmer || 0) < 40 ? ' And see where the old road goes.' : ''}`, marker: 'board' },
       20: { text: 'Everything is ready. Find Mayor Pudding by the square.', marker: 'pudding' },
       100: { text: "The lanterns went up into the statue's open hand, and stayed there, as if they'd been told to." },
+    },
+  },
+  toll: {
+    title: 'The Toll',
+    stages: {
+      10: { text: 'A very cheerful toad keeps a bridge off the Old Road, in the Drizzlemere. He wants a memory for the toll. He says you\'ve paid before.', marker: 'toll' },
+      100: { text: 'The toll-keeper\'s ledger had everyone\'s names in it, and what they paid. Yours too: "MOTE: paid in full. One name."' },
     },
   },
   pinch: {
@@ -213,7 +221,7 @@ export function createQuests(ctx) {
     const W = comp.clientWidth * 0.42 || 120; // px for ±90°
     for (const [e, a] of cardEls) { const d = Math.atan2(Math.sin(a), Math.cos(a)); e.style.transform = `translateX(${(d / (Math.PI / 2)) * W}px)`; e.style.opacity = Math.abs(d) > Math.PI / 2 + 0.2 ? 0 : 1; }
     const tq = flags.tracked && QUESTS[flags.tracked], st = tq && tq.stages[Q()[flags.tracked]];
-    const mk = st && st.marker && ctx.markers[st.marker]?.();
+    const mkId = st && (typeof st.marker === 'function' ? st.marker(flags) : st.marker), mk = mkId && ctx.markers[mkId]?.();
     comp.classList.toggle('hidden', ctx.state.mode === 'title');
     if (mk) {
       const dx = mk.x - ctx.player.pos.x, dz = mk.z - ctx.player.pos.z, dist = Math.hypot(dx, dz);

@@ -61,10 +61,17 @@ export const GEO = {
   spots: { well: { x: 10.5, z: 7.5, r: 1.9 }, school: { x: -19.5, z: 8, r: 2.4 } },
   board: { x: 0.3, z: 11.2 }, // on the square's cobbles, by the south-east lamp
   pond: { x: -26, z: 13, r: 3.2 },
+  // the Old Road: The Last Lantern, halfway, and a bridge to nowhere in the Drizzlemere
+  inn: { x: 244, z: 30, r: 9 },
+  toll: { x: 356, z: -20, r: 9 },
+  // places around the crater: a windmill on the rim, an old quarry, a ring of dark trees
+  windmill: { x: -72, z: -84, r: 6 },
+  quarry: { x: 62, z: 58, r: 10 },
+  bramble: { x: -92, z: 38, r: 7 },
 };
 // flat pads the village sits on (also protected from spell damage)
 export const PADS = [GEO.square, ...GEO.houses.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.72 + 0.8 })),
-  ...Object.values(GEO.spots), { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
+  ...Object.values(GEO.spots), GEO.inn, { x: GEO.toll.x, z: GEO.toll.z, r: GEO.toll.r, sink: { r: 8, depth: 3.5 } }, { x: GEO.pond.x, z: GEO.pond.z, r: GEO.pond.r + 1.6, sink: { r: GEO.pond.r, depth: 0.7 } }];
 export function padProtect(x, z) { // 0 on a pad (no deformation), 1 away from them
   let k = 1;
   for (const p of PADS) { const d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2); if (d < p.r + 3) k = Math.min(k, smooth(p.r, p.r + 3, d)); }

@@ -284,6 +284,7 @@ export function createVillage(ctx) {
     portraits.hettie = P0(npcs.hettie.v.group, { y: 1.5, dist: 3.6 });
     Object.assign(cast.mote, { portrait: portraits.mote }); Object.assign(cast.whiskers, { portrait: portraits.whiskers });
     for (const id of ['pudding', 'clover', 'pea', 'ida', 'fen', 'wick']) { portraits[id] = P0(npcs[id].v.group, { y: HEAD[id] - 0.15, dist: 1.6 + HEAD[id] * 0.9 }); cast[id].portrait = portraits[id]; }
+    ext.portraits?.(P0, cast);
     Object.assign(cast.maple, { portrait: portraits.maple }); Object.assign(cast.bun, { portrait: portraits.bun }); Object.assign(cast.hettie, { portrait: portraits.hettie });
   }
   const cast = {
@@ -295,6 +296,8 @@ export function createVillage(ctx) {
     pudding: { name: 'Mayor Pudding', color: '#c9a8ff' },
     clover: { name: 'Clover', color: '#9ee6a8' }, pea: { name: 'Pea', color: '#ffb3d0' },
     ida: { name: 'Ida', color: '#9ec4ff' }, fen: { name: 'fen', color: '#8fd6cc' }, wick: { name: 'Wick', color: '#c8b88a' },
+    kindle: { name: 'Kindle', color: '#ffb35a' },
+    trio: { name: 'Clover & Pea &', color: '#c8d0b0' },
     n: { name: '' },
   };
   // voices: Mote a soft pip, Maple a low hum, Bun a squeak, Hettie a warm bup, the narrator a whisper
@@ -308,6 +311,8 @@ export function createVillage(ctx) {
     clover: { f: 700, wave: 'square', vol: 0.032 }, pea: { f: 780, wave: 'square', vol: 0.032 },
     ida: { f: 1300, wave: 'square', vol: 0.02, dur: 0.025 },
     fen: { f: 420, wave: 'sine', vol: 0.08, dur: 0.05, slide: 1.4 },
+    trio: { f: 700, wave: 'square', vol: 0.04, chord: [1, 1.12, 0.71] },
+    kindle: { f: 880, wave: 'triangle', vol: 0.06, dur: 0.05, slide: 1.3 },
     n: { f: 440, wave: 'sine', vol: 0.035 },
   };
   const CPS = { maple: 26, bun: 62, hettie: 42, mote: 40, pudding: 30, clover: 40, pea: 40, ida: 40, fen: 34, wick: 13 };
@@ -326,7 +331,9 @@ export function createVillage(ctx) {
     board: new THREE.Vector3(BOARD.x, groundAt(BOARD.x, BOARD.z), BOARD.z), well: new THREE.Vector3(WELL.x, groundAt(WELL.x, WELL.z), WELL.z),
     pond: new THREE.Vector3(POND.x, POND.y, POND.z), school: new THREE.Vector3(SCHOOL.x, groundAt(SCHOOL.x, SCHOOL.z), SCHOOL.z), hand: PALM, lanterns: lanternMid });
   const motePt = new THREE.Vector3();
+  const ext = {}; // other parts of the world (Ember Hollow) hang their camera subjects here
   const sceneCam = createSceneCam((id) => {
+    const ex = ext.subject?.(id); if (ex) return ex;
     if (id === 'mote') return { p: motePt.set(player.pos.x, state.indoor ? 0 : groundAt(player.pos.x, player.pos.z), player.pos.z), h: HEAD.mote, yaw: player.facing };
     if (id === 'whiskers' || id === 'cat') return { p: cat.pos, h: HEAD.whiskers, yaw: cat.group.rotation.y };
     if (npcs[id]) return { p: npcs[id].pos, h: HEAD[id] || 1.5, yaw: npcs[id].v.group.rotation.y };
@@ -347,6 +354,39 @@ export function createVillage(ctx) {
 
   // ---- scripts. `talks` counts visits so lines move on; flags change what people know.
   const L = (who, text, extra) => ({ who, text, ...extra });
+  // The first time you talk to someone at a new corruption tier, they greet you the way they do now.
+  // The fake ones don't notice anything has changed. The real ones are trying very hard to hide it.
+  const GREET = {
+    maple: { 1: [L('maple', 'Oh, good morning, dear. Lovely morning. Lovely, lovely, lovely morning.'), L('maple', 'The lamps are so bright tonight.'), L('maple', 'Morning, I mean.')],
+      2: [L('maple', "Oh, good morning, dear. I've been looking at the lamps. Haven't you? You should."), L('maple', "They're so {tk}... so warm. I could sit on one.", { slow: true })],
+      3: [L('maple', 'Oh, good morning, dear. Lovely morning.'), L('maple', 'I always make two, you know. One for me, and one for the light.', { slow: true })] },
+    bun: { 1: [L('bun', "HI MOTE HI HI can't stop can't stop can't stop can't stop")],
+      2: [L('bun', "hi mote. i'm so hungry mote.", { slow: true }), L('bun', "i ate the grass round the statue. it's ok it grows back."), L('bun', "{tk}{tk} it's a rule")],
+      3: [L('bun', "HI MOTE HI HI can't stop can't STOP."), L('bun', 'if i stop running HE WAKES UP.'), L('bun', "he's awake mote. i kept running", { slow: true })] },
+    hettie: { 1: [L('hettie', 'Mote! Come in, come in, mind the flour.'), L('hettie', 'Fourteen, fifteen, sixteen, seventeen buns.')],
+      2: [L('hettie', "Mote! Come in. I've been kneading since Tuesday, love."), L('hettie', "It isn't Tuesday.", { slow: true }), L('hettie', 'Have a bun. Have a bun. {tk} Have a bun.')],
+      3: [L('hettie', 'Mote! Come in, come in, mind the flour, mind the cat.'), L('hettie', 'Fixes anything. Scraped knee. Broken {tk}. The whole of you.', { slow: true })] },
+    pudding: { 1: [L('pudding', 'Ahem! Ahem! Mote! Our most habitual, habitual wizard!')],
+      2: [L('pudding', 'Ahem. Ahem. {tk}hem. Mote.'), L('pudding', "The register's complete now, you'll be glad to hear. Everyone's in it.", { slow: true }), L('pudding', 'Everyone.')],
+      3: [L('pudding', 'Ahem!'), L('pudding', 'We have celebrated it every single year since you.', { slow: true })] },
+    twins: { 1: [L('clover', 'Hello Mote.'), L('pea', 'Hello Mote.'), L('clover', 'Hello—')],
+      2: [L('clover', 'We found our—'), L('pea', '—sister.'), L('clover', 'She was—'), L('pea', '—in us the—'), L('clover', '—whole time.', { slow: true })],
+      3: [L('trio', 'Hello Mote.', { slow: true, cam: 'two clover pea' })] },
+    ida: { 1: [L('ida', "Good morning, Mote. I'm keeping my gloves on today, if that's all right."), L('ida', "The chalk. It's the chalk.")],
+      2: [L('ida', "Mote. Please don't look at my hands."), L('ida', 'I remembered your lessons last night, Professor. All of them.'), L('ida', "I wish I hadn't.", { slow: true })],
+      3: [L('ida', "Professor. I know it's you. I've always known."), L('ida', "Please tell me how many times we've done this.", { slow: true })] },
+    fen: { 1: [L('fen', "hm. you again. don't look at the net.")],
+      2: [L('fen', 'i remembered his name. ansel.', { slow: true }), L('fen', 'it hurts more than not knowing. go away. please.')],
+      3: [L('fen', "it's in my arms now, wizard. like it was in his.", { slow: true }), L('fen', "tell maple i'm sorry. she won't know why.")] },
+    wick: { 1: [L('wick', 'Evening. Hat stays on.')],
+      2: [L('wick', 'Forty-one times.', { slow: true }), L('wick', "You always say you'll stop.")],
+      3: [L('wick', 'Forty-two.', { slow: true }), L('wick', "Light's nearly out, Vesper.", { slow: true })] },
+  };
+  function greeting(id) {
+    const g = GREET[id], seen = flags.greet || (flags.greet = {});
+    if (!g || !tier || (seen[id] || 0) >= tier || state.festival) return null;
+    seen[id] = tier; return g[tier];
+  }
   const pick = (id, sets) => { const talks = flags.talks || (flags.talks = {}); const n = talks[id] = (talks[id] || 0) + 1; return sets[Math.min(n, sets.length) - 1]; };
   const look = (x, z) => ({ cam: `look ${x},${z}` });
 
@@ -646,6 +686,77 @@ export function createVillage(ctx) {
       L('n', 'Forty-one lines, in tall thin handwriting. Every one says the same thing:'),
       L('n', 'he came back.', { slow: true }),
     ],
+    // ---- Ember Hollow
+    emberLava: () => [
+      L('n', 'Past the ash, a ring of lava, still molten, around an island of broken walls.', { cam: 'look workshop' }),
+      L('mote', "Somebody lived out there. Look, there's a bench. And a shelf."),
+      L('mote', "How do you even get across lava? You'd need to make it...[pause] cold..."),
+      L('n', 'Your hand draws a circle in the air before you have decided to. It knows the shape. It has done this before.', { cam: 'close mote push' }),
+      L('mote', '...Huh.'),
+    ],
+    emberCooled: () => [
+      L('n', 'The lava hisses and goes black where the frost touches it.', { cam: 'look workshop' }),
+      L('mote', "I knew how to do that. I don't know how I knew how to do that."),
+    ],
+    tamsin1: () => [
+      L('n', 'A notebook, its corners singed. The handwriting is round and careful and very young.', { cam: 'close mote push', act: () => { (flags.tamsin ||= {})[1] = 1; } }),
+      L('n', '"Day 40. Master says a spell is a promise you make to the world, and you have to mean it. I asked what happens if you don\'t mean it."'),
+      L('n', '"He said: then the world can tell."'),
+      L('mote', "Master. Whose master?"),
+    ],
+    tamsin2: () => [
+      L('n', 'Another notebook, under the fallen shelf. Every page starts the same way.', { cam: 'close mote push', act: () => { (flags.tamsin ||= {})[2] = 1; } }),
+      L('n', '"Master says I\'m too young for the big circle. I am NOT. I practise it every night on the ceiling with my finger. Round and round and in."'),
+      L('n', '"Master says the ending is the important part. I\'ll learn the ending."'),
+      L('mote', 'Round and round and in...', { slow: true }),
+      L('n', 'Without meaning to, you trace the spiral with one finger. The ending is the part you can\'t remember.'),
+    ],
+    tamsin3: () => [
+      L('n', 'The last notebook lies in the very middle of the burnt spiral. It is not burnt at all.', { cam: 'close mote push', act: () => { (flags.tamsin ||= {})[3] = 1; } }),
+      L('n', '"Master is showing the council the Singularity tomorrow. He says I can watch if I stand right next to him, where it\'s safe."'),
+      L('n', '"He\'s never wrong. I\'m wearing my good goggles."'),
+      L('n', '"- T."'),
+      L('mote', 'T...[pause] Tam...', { slow: true }),
+      L('whiskers', '......', { slow: true, act: () => { cat.mood = 'nervous'; } }),
+      L('n', 'The lava around the island bubbles, all at once, like something underneath has heard its name.', { act: () => { cat.mood = 'idle'; } }),
+    ],
+    kindleMeet: () => [
+      L('n', 'The spiral in the floor catches fire. The fire stands up.', { cam: 'up kindle' }),
+      L('kindle', 'MASTER!!', { cam: 'up kindle push' }),
+      L('kindle', "You came back! You came back you came back you CAME BACK!"),
+      L('mote', "Oh! Hello! Um. I'm Mote. I think you've got me mixed up with someone—", { cam: 'two kindle mote' }),
+      L('kindle', "I knew you would! I waited and waited. I kept the fire going, like you said."),
+      L('kindle', "And look, Master, LOOK! I can do it now! I practised every night!"),
+      L('kindle', 'Watch me! WATCH!', { cam: 'close kindle push' }),
+    ],
+    kindleAgain: () => [
+      L('kindle', 'Master! Again! You came back again!', { cam: 'up kindle' }),
+      L('kindle', 'Watch this time. Really watch.', { cam: 'close kindle push' }),
+    ],
+    kindleEnd: () => [
+      L('n', 'The fire is very small now. It sits in the middle of the spiral, the size of a candle flame.', { cam: 'two mote kindle' }),
+      L('kindle', 'Did I do it right, Master?', { slow: true, cam: 'close kindle push' }),
+      L('mote', '[pause]...You did it perfectly.', { cam: 'close mote' }),
+      L('kindle', '...good.', { slow: true, cam: 'close kindle push' }),
+      L('n', 'It goes out.', { slow: true }),
+      L('n', 'And you remember.', { slow: true, act: () => ext.ember?.memory(true) }),
+      L('n', 'A hill of white stone. The council in their high chairs. A girl in goggles at your elbow, bouncing on her toes.'),
+      L('n', 'You draw the circle. Round, and round, and in.'),
+      L('n', 'You were showing off. You were always showing off.'),
+      L('n', 'The ending is the important part. You had never once got the ending right.'),
+      L('n', 'There was a sound like the whole world breathing in.'),
+      L('n', 'When it breathed out, there was a crater where the hill had been. One day a village would be built in it, and nobody would remember why.'),
+      L('n', 'Her name was Tamsin Reed. She was fourteen.', { slow: true }),
+      L('n', 'Somewhere in all that white, a little light is left over. It comes to your hand like it has been waiting.', { act: () => ext.ember?.memory(false) }),
+      L('mote', '...Whiskers.', { cam: 'two whiskers mote' }),
+      L('mote', 'I think I did something very bad.'),
+      L('whiskers', 'Mrow.', { slow: true, cam: 'close whiskers' }),
+      L('mote', "...Let's go home. The village is waiting for Lantern Night.", { cam: 'close mote' }),
+    ],
+    goggles: () => [
+      L('n', 'A pair of goggles. The lenses have melted into the shape of a spiral.', { cam: 'close mote push' }),
+      L('mote', '...I\'ll leave them here. This is where she was.'),
+    ],
     // ---- the village
     intro: () => { const R = ctx.interiors.rooms.mote; return [
       L('whiskers', 'Mrrrow.', { cam: 'two whiskers mote' }),
@@ -847,7 +958,7 @@ export function createVillage(ctx) {
   // where you come out of a house: just outside its door, facing away from it
   const doorOut = (id) => { const h = houses[id], p = doorSpot(h, 1.7); return { x: p.x, z: p.z, yaw: h.rot }; };
   // the first time in each house, a few words about how big it is
-  const act = (t) => (t.door ? ctx.enterRoom(t.door) : talk(t.id));
+  const act = (t) => (t.door ? ctx.enterRoom(t.door) : t.run ? t.run() : talk(t.id));
 
   // ---- talk button
   const btn = document.createElement('div');
@@ -864,8 +975,8 @@ export function createVillage(ctx) {
     state.mode = 'dialogue';
     speakerId = id;
     btn.classList.add('hidden');
-    const lines = SCRIPTS[id]();
-    const partner = ({ twins: 'clover', intro: 'whiskers', introOut: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote' })[id] || id;
+    const lines = greeting(id) || (SCRIPTS[id] || ext.scripts?.[id])();
+    const partner = ({ kindleMeet: 'kindle', kindleAgain: 'kindle', kindleEnd: 'kindle', emberLava: 'mote', emberCooled: 'mote', twins: 'clover', intro: 'whiskers', introOut: 'whiskers', afterShard: 'whiskers', homeAgain: 'whiskers', lanternNight: 'pudding', rodGot: 'mote', sunpetal: 'mote', page7: 'mote', verse0: 'mote', verse1: 'mote', verse2: 'mote', ...ext.partner })[id] || id;
     sceneCam.start(partner);
     faceId = partner === 'mote' ? null : partner; // who Mote turns to during the scene
     let shot = null;
@@ -873,11 +984,12 @@ export function createVillage(ctx) {
       state.mode = 'play'; speakerId = null; sceneCam.stop(); cat.mood = 'idle'; if (after) after(); ctx.saveGame();
       if (pendingLantern) { pendingLantern = false; ctx.startLanternNight?.(); }
     }, (line) => {
-      const n = npcs[line.who]; if (n) n.v.talk = Math.min(2.5, line.text.length / 30 + 0.4);
+      const n = npcs[line.who] || ext.npcs?.[line.who]; if (n) n.v.talk = Math.min(2.5, line.text.length / 30 + 0.4);
+      const isNpc = (w) => npcs[w] || w === 'whiskers' || ext.npcs?.[w];
       // the shot: the line's own direction, else frame whoever's speaking with Mote
       if (line.cam) shot = line.cam;
-      else if (line.who !== 'mote' && line.who !== 'n' && (npcs[line.who] || line.who === 'whiskers')) shot = !shot || shot.startsWith('two') ? `two ${line.who} mote` : `close ${line.who}`;
-      else if (!shot) shot = npcs[partner] || partner === 'whiskers' ? `two ${partner} mote` : (!state.indoor && PLACES()[partner]) || targets.some(t => t.id === partner && t.room) ? `look ${partner}` : 'close mote';
+      else if (line.who !== 'mote' && line.who !== 'n' && isNpc(line.who)) shot = !shot || shot.startsWith('two') ? `two ${line.who} mote` : `close ${line.who}`;
+      else if (!shot) shot = isNpc(partner) ? `two ${partner} mote` : (!state.indoor && PLACES()[partner]) || targets.some(t => t.id === partner && t.room) ? `look ${partner}` : 'close mote';
       sceneCam.set(shot);
     });
   }
@@ -886,6 +998,7 @@ export function createVillage(ctx) {
   const nearestOf = (pts) => { let b = null, bd = Infinity; for (const p of pts) { const d = (p.x - player.pos.x) ** 2 + (p.z - player.pos.z) ** 2; if (d < bd) { bd = d; b = p; } } return b; };
   function speakerPos(id) {
     if (id === 'whiskers') return cat.pos;
+    const ex = ext.subject?.(id); if (ex) return ex.p;
     if (npcs[id]) return npcs[id].pos;
     const t = targets.find(t => t.id === id); return t ? t.at() : player.pos;
   }
@@ -984,7 +1097,7 @@ export function createVillage(ctx) {
     }
     updateLanterns(dt, time);
     // everything's found: Lantern Night can happen
-    if (Q.stage('lantern') === 10 && lostFound(flags) >= 4 && Q.stage('glimmer') >= 30) Q.setStage('lantern', 20);
+    if (Q.stage('lantern') === 10 && lostFound(flags) >= 4 && Q.stage('glimmer') >= 40) Q.setStage('lantern', 20);
 
     pickNear();
     // Mote turns to whoever he's talking to
@@ -1007,7 +1120,7 @@ export function createVillage(ctx) {
     if (state.mode === 'play' && !player.dead) {
       let best = 1e9;
       for (const t of targets) {
-        if ((t.room || null) !== (state.indoor || null)) continue;
+        if ((t.room || null) !== (state.indoor || null) || (t.when && !t.when())) continue;
         const p = t.at(), dd = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
         if (dd < t.r && dd < best) { best = dd; near = t; }
       }
@@ -1021,7 +1134,7 @@ export function createVillage(ctx) {
   }
 
   return {
-    update, colliders, cat, catHome, catOut, npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
+    update, colliders, cat, catHome, catOut, ext, cast, L, pick, HEAD, addTarget: (t) => targets.push(t), npcs, talk, sceneCam, doorOut, makePortraits, dialogue: dlg, portraits, statue: { position: statuePos }, marble, setTier,
     onFrost, iceAt, festival, hangLanterns, pickups, pond, LOSTSPOTS, PALM,
     markers: {
       sunpetal: () => LOSTSPOTS.sunpetal, page7: () => LOSTSPOTS.page7,

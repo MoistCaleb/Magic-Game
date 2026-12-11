@@ -12,6 +12,8 @@ import { makeCreature, SPECIES, ROSTER } from './creatures.js';
 import { makeKit } from './characters.js';
 import { createInteriors } from './interiors.js';
 import { createWeather } from './weather.js';
+import { createEmber } from './ember.js';
+import { createOldRoad } from './oldroad.js';
 
 // =====================================================================
 //  CONFIG
@@ -634,6 +636,7 @@ const SCHOOL_OF = new Map([[PAL.arcane, 'arcane'], [PAL.fire, 'fire'], [PAL.ice,
 function damage(e, amt, opts = {}) {
   if (e.dead) return;
   if (e.mod === 'armored') amt *= 0.6;
+  if (e.boss) amt = e.boss.scale(amt);
   const school = opts.noUlt ? null : SCHOOL_OF.get(opts.pal);
   amt *= quests.skillMult(school); quests.addSkillXp(school, amt);
   if (e.frozen > 0) amt *= 1.25; // shatter bonus
@@ -652,6 +655,7 @@ function damage(e, amt, opts = {}) {
 
 function killEnemy(e, pal) {
   e.dead = true;
+  if (e.boss) { state.score += e.T.score; sfx('die'); e.boss.die(e); return; }
   if (e.elite) {
     quests.notify('ELITE SLAIN', e.name, '#ffd36b');
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4);
@@ -829,6 +833,7 @@ function castNova() {
   shockwave(c, R * 1.15, new THREE.Color(0.8, 2, 5), 0.7, 0.06);
   terrain.chill(c.x, c.z, R * 1.1, 1);
   village.onFrost(c); // the millpond freezes over
+  ember.onFrost(c); // and the lava round the workshop crusts over
   flashSphere(c.clone().add(new THREE.Vector3(0, 1, 0)), 2.6, new THREE.Color(0.6, 1.4, 2.4), 0.25);
   // Cold mist ring
   for (let i = 0; i < 220; i++) {
@@ -1387,7 +1392,8 @@ function spawnerUpdate(dt) {
   state.spawnT -= dt;
   if (state.spawnT > 0) return;
   state.spawnT = 1.1;
-  for (const e of enemies) if (!e.dead && e.pos.distanceTo(player.pos) > 80) despawn(e);
+  for (const e of enemies) if (!e.dead && !e.boss && e.pos.distanceTo(player.pos) > 80) despawn(e);
+  if (state.boss) return; // nothing else wanders in while Kindle is fighting
   const R = REGIONS[state.region] || REGIONS.crater;
   const alive = enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0) + portals.length;
   if (alive >= R.cap) return;
@@ -1461,18 +1467,34 @@ const quests = createQuests({
 });
 // ---- Brambleford: cottages, villagers, Whiskers, dialogue
 const interiors = createInteriors(EK); // built before the village, which puts things to talk to in them
+function healPlayer() {
+  player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
+  P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
+}
 const village = createVillage({
   scene, renderer, gradientMap: TOON_GRAD, groundAt, player, wizard, W, flags, state, camFocus, P, shard, quests,
   toScreen: (x, y, z) => { const v = tmpV.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
   stopInput, audio, interiors, enterRoom,
-  heal: () => {
-    player.hp = player.maxHp; player.mp = player.maxMp; W.happy = 1.5;
-    P.burst(player.pos.clone().setY(player.pos.y + 1.5), 24, 3, [[2.5, 1.2, 1.6], [2.5, 2, 0.8]], 0.3, 1, { up: 2, drag: 1.5 });
-  },
+  heal: healPlayer,
   saveGame: () => saveGame(),
   startLanternNight: () => startLanternNight(),
 });
 Object.assign(MARKERS, village.markers);
+// ---- Ember Hollow: Tamsin's workshop, the moat, Kindle
+const ember = createEmber({
+  scene, K: EK, groundAt, player, state, flags, quests, P, PAL, colliders: village.colliders, addTarget: village.addTarget,
+  enemies, addProjectile, terrain, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx,
+  setGloom: (v) => { state.duskTo = v * 0.7; }, talk: (id, after) => village.talk(id, after), heal: healPlayer, cat: village.cat, saveGame: () => saveGame(),
+});
+// ---- the Old Road: The Last Lantern, and the bridge to nowhere
+const road = createOldRoad({
+  scene, K: EK, groundAt, player, state, flags, quests, P, PAL, GEO, L: village.L, pick: village.pick, colliders: village.colliders, addTarget: village.addTarget,
+  enemies, addProjectile, hurtPlayer: (a, f) => hurtPlayer(a, f), flashSphere, shake, shockwave, sfx, talk: (id, after) => village.talk(id, after), saveGame: () => saveGame(),
+  spawn: (t, x, z) => makeEnemy(t, x, z),
+});
+Object.assign(village.ext, { subject: (id) => ember.subject(id) || road.subject(id), ember, scripts: road.scripts, partner: road.partner, portraits: road.portraits, npcs: road.talkers });
+Object.assign(village.cast, road.castAdd);
+Object.assign(MARKERS, { workshop: ember.markers.workshop, inn: road.markers.inn, toll: road.markers.toll });
 // ---- house interiors: through the door and into a room that's far too big for the house
 const inCam = { x: 0, z: 0, snap: true };
 const fadeEl = document.createElement('div');
@@ -1544,7 +1566,7 @@ function startLanternNight() {
   }, () => village.talk('homeAgain', () => {
     state.festival = false; state.duskTo = 0; flags.lanternNight = true; village.cat.pin = null;
     quests.setStage('lantern', 100);
-    if (quests.stage('glimmer') >= 30) quests.setStage('glimmer', 100);
+    if (quests.stage('glimmer') >= 40) quests.setStage('glimmer', 100);
     if ((flags.corruption || 0) < 1) setCorruption(1);
     weather.force(null); state.spawnT = 8;
     banner('LANTERN NIGHT<small>the lanterns are still up there</small>', 3.2);
@@ -1553,13 +1575,14 @@ function startLanternNight() {
 }
 
 function respawn() {
+  const back = ember.respawnAt() || road.respawnAt(); // lost a boss fight: wake nearby
   for (const e of enemies) despawn(e);
   for (const p of portals) POOL.ring.put(p.mesh); portals.length = 0;
   player.hp = player.maxHp; player.mp = player.maxMp; player.dead = false; player.iframes = 2;
-  player.pos.set(GEO.home.x, 0, GEO.home.z); player.pos.y = groundAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0);
+  player.pos.set(back ? back.x : GEO.home.x, 0, back ? back.z : GEO.home.z); player.pos.y = groundAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0);
   wizard.visible = true; state.mode = 'play'; state.spawnT = 4;
   camTarget.copy(player.pos); village.cat.pos.set(player.pos.x - 1.5, 0, player.pos.z + 1);
-  banner('YOU WAKE IN BRAMBLEFORD<small>was it a dream?</small>', 3);
+  banner(back ? 'THE FIRE LETS YOU GO<small>it is still waiting</small>' : 'YOU WAKE IN BRAMBLEFORD<small>was it a dream?</small>', 3);
 }
 
 function hurtPlayer(amt, from) {
@@ -1713,7 +1736,8 @@ function update(dtReal) {
       }
       props.collide(player.pos, 0.45);
       village.collide(player.pos, 0.45);
-      player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z), village.iceAt(player.pos.x, player.pos.z));
+      ember.block(player.pos, ox, oz); road.block(player.pos, ox, oz);
+      player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z), village.iceAt(player.pos.x, player.pos.z), road.deckAt(player.pos.x, player.pos.z));
     }
     if (m > 0.15 && player.castAnim <= 0) player.facing = Math.atan2(mx, mz);
     player.mp = Math.min(player.maxMp, player.mp + dt * 13);
@@ -1823,6 +1847,8 @@ function update(dtReal) {
   }
   updateReveal(dt);
   village.update(dt, time);
+  ember.update(dt);
+  road.update(dt, time);
   quests.update(dtReal);
   if (state.mode === 'play' && (storyT -= dt) <= 0 && !reveal) storyBeat();
   if (state.mode === 'play' && (saveT += dt) > 10) { saveT = 0; saveGame(); }
@@ -1850,6 +1876,7 @@ function update(dtReal) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (e.dead) { enemies.splice(i, 1); continue; }
+    if (e.boss) { e.hitCd -= dt; e.boss.tick(e, dt, time); continue; }
     e.spawnT = Math.min(1, e.spawnT + dt * 4);
     e.frozen -= dt; e.slow -= dt; e.flash -= dt; e.hitCd -= dt;
     const frozen = e.frozen > 0;
@@ -2241,4 +2268,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
+window.__game = { camera, cine, W, wizard, weather, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, ember, road, damage: (e, a) => damage(e, a), setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
