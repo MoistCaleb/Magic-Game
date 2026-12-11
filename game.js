@@ -348,7 +348,12 @@ function flashSphere(pos, radius, color, dur = 0.3) {
 //  SCREEN JUICE
 // =====================================================================
 // Camera focus: pulls the camera back to keep a big event (the ultimate) in frame with the player.
-const gLook = new THREE.Vector3();
+const gLook = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+// the gameplay camera's director state (see the camera section of update)
+const cine = { yaw: 0, inYaw: 0, elev: 0.85, roll: 0, drift: 0, idleT: 0, runT: 0, idle: 0, travel: 0, fight: 0, lead: new THREE.Vector3(), pv: new THREE.Vector3(), est: null };
+// a new place: a wide, slow establishing shot over it
+const EST_AT = { crater: () => GEO.square, road: () => ({ x: GEO.road[3][0], z: GEO.road[3][1] }), ember: () => GEO.ember };
+function cineEstablish(reg) { const c = EST_AT[reg]?.(); if (c) cine.est = { x: c.x, z: c.z, t: 0, dur: 4.2, pan: Math.random() < 0.5 ? 0.09 : -0.09 }; }
 const camFocus = { w: 0, hold: 0, p: new THREE.Vector3(), h: 0, full: false };
 const juice = { shake: 0, hitstop: 0, hitstopCd: 0, timeScale: 1, slowmo: 0, fovKick: 0 };
 const flashEl = document.getElementById('flash');
@@ -1335,7 +1340,7 @@ function finishStroke(cancelled) {
   staffLight.color.set(spell.glow); staffLight.intensity = 60;
   if (res.name === 'bolt') {
     const a = screenToGround(pts[0].x, pts[0].y), b = screenToGround(pts[pts.length - 1].x, pts[pts.length - 1].y);
-    const swipe = a && b ? b.clone().sub(a) : new THREE.Vector3(res.dir.x, 0, res.dir.y);
+    const swipe = a && b ? b.clone().sub(a) : new THREE.Vector3(res.dir.x, 0, res.dir.y).applyAxisAngle(UPV, cine.yaw);
     castBolt(b, swipe.lengthSq() > 1e-6 ? swipe : null);
   } else CASTS[res.name]();
 }
@@ -1602,6 +1607,9 @@ function update(dtReal) {
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
+    // screen-relative, using the camera's turn from when the stick went down, so a swinging camera never bends your path
+    if (m < 0.05) cine.inYaw = cine.yaw;
+    { const c = Math.cos(cine.inYaw), sn = Math.sin(cine.inYaw), ax = mx * c + mz * sn; mz = -mx * sn + mz * c; mx = ax; }
     const speed = 7.5;
     player.vel.x += (mx * speed - player.vel.x) * Math.min(1, dt * 12);
     player.vel.z += (mz * speed - player.vel.z) * Math.min(1, dt * 12);
@@ -1686,7 +1694,8 @@ function update(dtReal) {
     if (reg !== state.region) {
       const R = REGIONS[reg]; state.region = reg; state.threat = R.threat;
       document.getElementById('wave').textContent = R.name;
-      if (state.mode === 'play') banner(`${R.name}<small>${R.sub}</small>`, 2.4);
+      if (state.mode === 'play') { banner(`${R.name}<small>${R.sub}</small>`, 2.4); if (state.region0) cineEstablish(reg); }
+      state.region0 = true;
       if (reg === 'ember' && quests.stage('glimmer') >= 20) quests.setStage('glimmer', 30);
     }
     if (state.mode === 'play') spawnerUpdate(dt);
@@ -1851,34 +1860,87 @@ function update(dtReal) {
   updateDebris(dt);
   P.update(dt);
 
-  // ---- camera
+  // ---- camera: a director. It leads where you're going, swings round behind long runs,
+  // drops low and wide to explore, rises to frame a fight, pushes in and drifts when you
+  // stand still, leans into turns, and opens new places with an establishing shot.
   const cl = Math.min(1, dtReal * 6);
   camFocus.hold -= dtReal;
   camFocus.w += ((camFocus.hold > 0 ? 1 : 0) - camFocus.w) * Math.min(1, dtReal * (camFocus.hold > 0 ? 3 : 1.2));
-  let fx = player.pos.x, fz = player.pos.z, fy = player.pos.y, extra = 0;
+  const spd = Math.hypot(player.vel.x, player.vel.z), playing = state.mode === 'play' && !player.dead;
+  cine.idleT = spd > 0.6 || !playing ? 0 : cine.idleT + dtReal;
+  cine.runT = spd > 5 ? cine.runT + dtReal : 0;
+  // the fight: aggro'd enemies close by pull the frame toward them and the lens up and back
+  let fN = 0, fx2 = 0, fz2 = 0, fr = 0;
+  for (const e of enemies) if (!e.dead && e.aggro && e.pos.distanceToSquared(player.pos) < 22 * 22) { fN++; fx2 += e.pos.x; fz2 += e.pos.z; }
+  if (fN) { fx2 /= fN; fz2 /= fN; for (const e of enemies) if (!e.dead && e.aggro && e.pos.distanceToSquared(player.pos) < 22 * 22) fr = Math.max(fr, Math.hypot(e.pos.x - fx2, e.pos.z - fz2)); }
+  cine.fight += ((fN ? 1 : 0) - cine.fight) * Math.min(1, dtReal * (fN ? 1.6 : 0.5));
+  cine.idle += ((cine.idleT > 3.5 && !fN ? 1 : 0) - cine.idle) * Math.min(1, dtReal * (cine.idleT > 3.5 ? 0.35 : 2.5));
+  cine.travel += ((spd > 4 && !fN ? 1 : 0) - cine.travel) * Math.min(1, dtReal * 0.8);
+  // look-ahead: lead the way you're heading
+  cine.lead.x += (player.vel.x * 0.42 - cine.lead.x) * Math.min(1, dtReal * 2);
+  cine.lead.z += (player.vel.z * 0.42 - cine.lead.z) * Math.min(1, dtReal * 2);
+  // turn: on a long run the camera eases round behind the direction of travel (only so far);
+  // standing still, it drifts slowly round Mote
+  if (cine.runT > 1.2 && playing) {
+    const dirYaw = Math.atan2(-player.vel.x, -player.vel.z); // the yaw that would put the camera behind
+    let d = dirYaw - cine.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    const want = Math.max(-0.75, Math.min(0.75, cine.yaw + d * 0.5));
+    cine.yaw += (want - cine.yaw) * Math.min(1, dtReal * 0.28);
+  } else if (cine.idle > 0.05) {
+    cine.drift += dtReal * 0.06 * cine.idle;
+    cine.yaw += (Math.sin(cine.drift) * 0.5 - cine.yaw) * Math.min(1, dtReal * 0.3 * cine.idle);
+  }
+  // lean into turns (a little roll from sideways acceleration), and a touch when hurt
+  const lat = (player.vel.x - cine.pv.x) * Math.cos(cine.yaw) - (player.vel.z - cine.pv.z) * Math.sin(cine.yaw);
+  cine.pv.copy(player.vel);
+  cine.roll += (Math.max(-0.05, Math.min(0.05, -lat * 0.04)) - cine.roll) * Math.min(1, dtReal * 3);
+  // framing: where we look, how far, how steep
+  let fx = player.pos.x + cine.lead.x, fz = player.pos.z + cine.lead.z, fy = player.pos.y, extra = 0;
+  if (cine.fight > 0.001 && fN) { const k = cine.fight * 0.38; fx += (fx2 - fx) * k; fz += (fz2 - fz) * k; }
   if (camFocus.w > 0.001) { // frame the player and the event together, backing off as they separate
     const w = camFocus.w, dx = camFocus.p.x - fx, dz = camFocus.p.z - fz;
     const share = camFocus.full ? 1 : 0.5;
     fx += dx * share * w; fz += dz * share * w; fy += (camFocus.p.y - fy) * share * w;
     extra = camFocus.full ? w * (camFocus.zoom || 9) : w * Math.min(30, 4 + camFocus.h * 0.4 + Math.hypot(dx, dz * 1.4) * 0.72);
   }
+  let elev = 0.85 - cine.travel * 0.2 - cine.idle * 0.3 + cine.fight * 0.12; // radians above the horizon
+  extra += cine.fight * (3 + fr * 0.45) - cine.idle * 5 + cine.travel * 1.5;
+  // the establishing shot: up high and wide over the new place, a slow pan, then back down
+  let estW = 0;
+  if (cine.est) {
+    cine.est.t += dtReal;
+    const T = cine.est.t, D = cine.est.dur;
+    estW = T < 1.2 ? T / 1.2 : T > D - 1.4 ? Math.max(0, (D - T) / 1.4) : 1; estW = estW * estW * (3 - 2 * estW);
+    if (fN || !playing || T >= D) { if (T >= D || cine.est.cut) cine.est = null; else { cine.est.cut = true; cine.est.t = Math.max(T, D - 1.4); } }
+    if (cine.est) {
+      fx += (cine.est.x - fx) * estW * 0.6; fz += (cine.est.z - fz) * estW * 0.6;
+      extra += estW * 16; elev += estW * 0.12;
+      cine.yaw += cine.est.pan * dtReal * estW;
+    }
+  }
   camTarget.x += (fx - camTarget.x) * cl; camTarget.z += (fz - camTarget.z) * cl;
   camTarget.y += (fy - camTarget.y) * cl * 0.6;
-  const cd = camDist + extra + (window.__game?.camZoom || 0), lift = camFocus.w * camFocus.h * 0.3;
-  scene.fog.density = 0.02 * camDist / cd; // thin the fog as the camera pulls back
-  camera.position.set(camTarget.x, camTarget.y + cd * 0.82, camTarget.z + cd * 0.72);
+  const cd = (camDist + extra + (window.__game?.camZoom || 0)) * 1.09, lift = camFocus.w * camFocus.h * 0.3;
+  cine.elev += (elev - cine.elev) * Math.min(1, dtReal * 1.5);
+  scene.fog.density = 0.02 * camDist * 1.09 / cd; // thin the fog as the camera pulls back
+  const ce = Math.cos(cine.elev), se = Math.sin(cine.elev), syw = Math.sin(cine.yaw), cyw = Math.cos(cine.yaw);
+  camera.position.set(camTarget.x + syw * ce * cd, camTarget.y + se * cd, camTarget.z + cyw * ce * cd);
+  // don't let a low camera dip into a hillside
+  { const gh = groundAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < gh) camera.position.y = gh; }
   juice.shake *= Math.exp(-dtReal * 7);
   const s = juice.shake * juice.shake * 0.9;
   camera.position.x += (Math.random() - .5) * s; camera.position.y += (Math.random() - .5) * s; camera.position.z += (Math.random() - .5) * s;
-  gLook.set(camTarget.x, camTarget.y + 0.5 + lift, camTarget.z - 1.5);
+  // a low camera looks up a little, so you see the horizon and the sky
+  const ahead = 1.5 + (0.85 - cine.elev) * 4;
+  gLook.set(camTarget.x - syw * ahead, camTarget.y + 0.5 + lift + Math.max(0, 0.85 - cine.elev) * 3.2, camTarget.z - cyw * ahead);
   if (village.sceneCam.update(dtReal, camera.position, gLook)) {
     camera.position.copy(village.sceneCam.pos); camera.lookAt(village.sceneCam.look);
     // a lens right up against Mote would be all hat: hide him for that shot
     const near = camera.position.distanceTo(tmpV.set(player.pos.x, player.pos.y + 1.6, player.pos.z)) < 2.3;
     if (near) wizard.visible = false;
-  } else camera.lookAt(gLook);
+  } else { camera.lookAt(gLook); camera.rotateZ(cine.roll + juice.shake * 0.01 * Math.sin(time * 37)); }
   juice.fovKick *= Math.exp(-dtReal * 5);
-  const fov = 50 + juice.fovKick;
+  const fov = 50 + juice.fovKick + cine.travel * 5 - cine.idle * 6 + estW * 6;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
   // ---- dom juice (each write is skipped when the value hasn't changed: style writes force style recalcs)
@@ -2052,4 +2114,4 @@ camTarget.copy(player.pos);
 requestAnimationFrame(frame);
 
 // Debug / test hook
-window.__game = { camera, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
+window.__game = { camera, cine, W, wizard, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, perf, state, player, enemies, terrain, world, flags, shard, GEO, props, village, quests, setCorruption, saveGame, cast: (k, x, z) => (k === 'bolt' ? castBolt(new THREE.Vector3(x ?? player.pos.x, 0, z ?? player.pos.z - 12)) : CASTS[k]()), spawn: (t, x, z, o) => makeEnemy(t, x, z, o) };
