@@ -218,7 +218,7 @@ export function createSidePlaces(ctx) {
     L('n', 'The road, threading out east. Smoke, very far off, from Ember Hollow.'),
     ...(tier() >= 2 ? [L('n', "The lanterns are still in the statue's hand. From up here the hand doesn't look like it's holding them up.", { slow: true }), L('n', 'It looks like it\'s holding them down.')]
       : tier() >= 1 ? [L('n', "From up here, the village's streets go round in a spiral. You've never noticed that from the ground.")] : [L('mote', "It's very round. Craters are, I suppose.")]),
-    L('n', 'Behind you the sails go round, and round. There isn\'t any wind.', { cam: 'up windmill' }),
+    L('n', 'Behind you the sails go round, and round. There isn\'t any wind.', { cam: 'look windmill' }),
     ...((flags.spells || []).includes('meteor') ? [] : [L('n', 'A star comes loose from the sky and falls, slow, right into the middle of the crater. Nobody in the village looks up.', { slow: true }), L('mote', '...I know how to do that.')]),
   ];
   scripts.lookoutStar = () => [
@@ -272,16 +272,16 @@ export function createSidePlaces(ctx) {
   }
   const dig = (id) => { (flags.dug ||= {})[id] = true; const d = DIGS.find(x => x[0] === id); d[2].userData.mound.visible = false; rise(d[2], d[1].y + d[3]); P.burst(V(d[1].x, d[1].y + 0.4, d[1].z), 40, 5, [[0.5, 0.4, 0.3], [0.7, 0.55, 0.4]], 0.35, 0.8, { up: 3 }); d[2].userData.tg.label = 'LOOK'; };
   Object.assign(scripts, {
-    digArmour: () => [L('n', 'You dig. Something metal.', { cam: 'close mote', act: () => dig('digArmour') }),
-      L('n', "A breastplate. It has melted, and run, and set again, like a candle somebody left in a window.", { cam: 'two digArmour mote' }),
+    digArmour: () => [L('n', 'You dig. Something metal.', { cam: 'two digArmour mote', act: () => dig('digArmour') }),
+      L('n', "A breastplate. It has melted, and run, and set again, like a candle somebody left in a window.", {}),
       L('mote', 'Somebody was wearing this.'), L('n', 'Inside, where a heart would go, the metal has run thinnest.'), L('mote', "I hope they weren't. I hope it was on a stand.")],
     digArmourLook: () => [L('n', 'The melted breastplate. You hope it was on a stand.')],
-    digMural: () => [L('n', 'You dig, and the spade scrapes flat stone. You keep going.', { cam: 'close mote', act: () => dig('digMural') }),
-      L('n', 'A slab, carved and scorched. A tall figure in a pointed hat with both arms up. Above him, a spiral.', { cam: 'two digMural mote' }),
+    digMural: () => [L('n', 'You dig, and the spade scrapes flat stone. You keep going.', { cam: 'two digMural mote', act: () => dig('digMural') }),
+      L('n', 'A slab, carved and scorched. A tall figure in a pointed hat with both arms up. Above him, a spiral.', { cam: 'look digMural' }),
       L('n', 'Small figures all around the edge, running. A curved line under everything, like the rim of a bowl.'),
       L('mote', "...That's a very big hat."), L('whiskers', '......', { slow: true }), L('mote', "It's just a picture, Whiskers. It's very old.")],
     digMuralLook: () => [L('n', 'The scorched mural. The tall figure. The spiral. The little people, running.')],
-    digHusk: () => [L('n', 'You dig. The dirt here is soft and warm, and comes away in one piece, like a lid.', { cam: 'close mote', act: () => dig('digHusk') }),
+    digHusk: () => [L('n', 'You dig. The dirt here is soft and warm, and comes away in one piece, like a lid.', { cam: 'two digHusk mote', act: () => dig('digHusk') }),
       L('n', 'Something sits up out of the ground.', { cam: 'two digHusk mote slow' }),
       L('n', "It's you.", { slow: true }),
       L('n', "Or it's shaped like you. Amber, and hollow, and split down the back, the way a cicada's skin is split when the cicada has gone.", {}),

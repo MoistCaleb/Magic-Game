@@ -306,6 +306,11 @@ export function createOldRoad(ctx) {
       toad.rig.scale.y = 1 + Math.sin(time * 2.2) * 0.03; toad.rig.position.y = 0;
       const blink = (time % 4) < 0.12; for (const e of toad.eyes) e.scale.y = blink ? 0.2 : 1;
     }
+    if (!fight) { // off his stool he looks at whoever's come to the bridge
+      const dx = player.pos.x - toad.group.position.x, dz = player.pos.z - toad.group.position.z;
+      const want = Math.hypot(dx, dz) < 9 ? Math.atan2(dx, dz) : Math.PI * 0.85;
+      let dr = want - toad.group.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); toad.group.rotation.y += dr * Math.min(1, dt * 3);
+    }
     if (state.mode !== 'play') return;
     const dT = Math.hypot(player.pos.x - toad.group.position.x, player.pos.z - toad.group.position.z);
     if (!met && !flags.tollMet && !flags.tollWon && flags.emberRoad && dT < 8) { met = true; flags.tollMet = true; ctx.talk('tollMeet'); }
@@ -414,7 +419,7 @@ export function createOldRoad(ctx) {
       L('n', 'He sits on his stool with his arms folded and will not look at you. His ledger lies open in the dirt.', { cam: 'look ledger' }),
     ],
     ledger: () => [
-      L('n', 'The toll-keeper\'s ledger. Columns of names in tidy, looping handwriting, and what each of them paid.', { cam: 'close mote push' }),
+      L('n', 'The toll-keeper\'s ledger. Columns of names in tidy, looping handwriting, and what each of them paid.', { cam: 'look ledger push' }),
       L('n', '"PELL, peddler: which way is north."'),
       L('n', '"BRANNOCK, pilgrim: his wife\'s face."'),
       L('n', '"JUNIPER\'S MOTHER: the way back."'),
@@ -443,7 +448,7 @@ export function createOldRoad(ctx) {
   };
   function subject(id) {
     const n = npcs[id]; if (n) return { p: n.pos, h: n.h, yaw: n.v.group.rotation.y };
-    if (id === 'tollkeeper') return { p: toad.group.position, h: 2.4, yaw: toad.group.rotation.y };
+    if (id === 'tollkeeper') return { p: toad.group.position, h: 2.4, r: 1.5, yaw: toad.group.rotation.y };
     if (id === 'bridgeEnd') return { p: V(B1.x, deckY, B1.z + 4), h: 0.5, yaw: 0 };
     if (id === 'innLantern') return { p: signP, h: 3.0, yaw: 0 };
     if (id === 'ledger') return { p: ledgerAt, h: 0.3, yaw: 0 };

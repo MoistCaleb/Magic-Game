@@ -62,8 +62,13 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
         // their point of view: the lens sits between them, just in front of whoever's listening, so the
         // listener (Mote's big head, usually) is behind it and the speaker looks straight down it
         // (the game hides Mote when the lens is right up against him, so standing in his spot is fine)
-        const dist = (1.9 + A.h * 0.3) * pushK;
-        wantPos.copy(a).addScaledVector(d, dist).addScaledVector(side, dist * 0.2).addScaledVector(UP, -0.15); // eye level: under a hat brim, not on top of it
+        if (A === mote) { // Mote himself: a little further off and to the side, clear of his staff
+          const dm = Math.max(3.1, (2.7 + A.h * 0.45) * pushK); // never so close the game hides him
+          wantPos.copy(a).addScaledVector(d, dm * 0.8).addScaledVector(side, -dm * 0.6).addScaledVector(UP, 0.1);
+        } else {
+          const dist = (1.9 + A.h * 0.3 + Math.max(0, A.h - 1.9) * 2.2 + Math.max(0, 0.8 - A.h) * 1.5) * pushK; // big things (a toad, a fire) need room
+          wantPos.copy(a).addScaledVector(d, dist).addScaledVector(side, dist * 0.2).addScaledVector(UP, A.h < 0.8 ? 1.4 - A.h : -0.15); // small things: from above, looking down // eye level: under a hat brim, not on top of it
+        }
         wantLook.copy(a).addScaledVector(UP, -0.12);
         return true;
       }
@@ -93,10 +98,14 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
         if (P && sc.partner !== s.ids[0] && P.p.distanceTo(T.p) < mote.p.distanceTo(T.p) - 0.5) E = P;
         head(E, a); head(T, b);
         d.subVectors(b, a).setY(0); const far = d.length(); if (far < 0.3) fwd(E.yaw, d); d.normalize(); side.crossVectors(UP, d);
-        if (far < 3.4) { // standing right at it: step back behind them and look past
-          wantPos.copy(b).addScaledVector(d, -(far + 3.2)).addScaledVector(side, -1.5).addScaledVector(UP, 1.4);
-          wantLook.copy(b); return true;
+        const big = Math.max(0, T.h - 2); // a windmill, a statue: stand well back so it fits
+        if (far < 3.4 + big * 1.5) { // standing right at it: step back behind them and look past
+          const back = Math.max(far + 3.2, 4 + big * 2.4); // off to one side of them, so it isn't the back of their hat
+          wantPos.copy(b).addScaledVector(d, -back * (big ? 1 : 0.7)).addScaledVector(side, -1.5 - big * 0.4 - (big ? 0 : back * 0.7)).addScaledVector(UP, 1.4 - big * 0.5);
+          wantLook.copy(b).addScaledVector(UP, -big * 0.55); return true;
         }
+        if (far > 20) a.y += Math.min((far - 20) * 0.12, 4); // a view from a hill: up over the rim and the near trees
+        if (far > 40) b.lerpVectors(a, b, 40 / far); // and no further than the fog lets anyone see
         if (E === mote) wantPos.copy(a).addScaledVector(d, 0.9).addScaledVector(side, -1.1).addScaledVector(UP, 0.4); // about where his eyes are
         else wantPos.copy(a).addScaledVector(d, 1.6).addScaledVector(side, -0.5).addScaledVector(UP, 0.6); // past the brim of someone else's hat
         wantLook.copy(b).addScaledVector(d, -Math.min(far * 0.3, 2)).addScaledVector(UP, Math.min(far * 0.12, 1.5));
@@ -157,6 +166,8 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     };
     for (const id of ['mote', 'whiskers', sc.partner, ...crowd()]) add(id);
     if (s.type === 'two' || s.type === 'close' || s.type === 'group') for (const id of inShot) { const o = resolve(id); if (o && o.h >= 0.8 && o.yaw != null) faces.push(o); }
+    const ppl = new Set(['mote', 'whiskers', 'cat', ...crowd()]);
+    nearSkip = (s.type === 'close' || s.type === 'two') && [...inShot].every(id => ppl.has(id)) ? 1.0 : 2.2;
   }
   // how much of the shot is the backs of people's heads (and, in a two-shot, one of them hiding the other)
   const va = new THREE.Vector3(), vb = new THREE.Vector3();
@@ -182,8 +193,9 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
       if (o.vanish && pos.distanceTo(hp.set(o.p.x, o.p.y + 1.6, o.p.z)) < 2.2) continue;
       for (const f of [0.4, 0.85]) { // body and that enormous head
         hp.copy(o.p).addScaledVector(UP, o.h * f);
-        rel.subVectors(hp, pos); const dv = rel.length(); if (dv < 1e-3) continue;
-        const r = 0.3 + o.h * 0.25, rad = Math.atan(r / dv);
+        rel.subVectors(hp, pos); const dv = rel.length();
+        const r = o.r || 0.3 + o.h * 0.25; if (dv < r * 1.1) { bad += 4; continue; } // the lens is inside them
+        const rad = Math.atan(r / dv);
         if (close) { // a close-up: nobody else anywhere near the frame
           if (dv > ds + 2.5) continue;
           const ang = Math.acos(Math.max(-1, Math.min(1, rel.dot(seg) / dv))) - rad;
@@ -204,23 +216,30 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     return bad;
   }
   const qq = new THREE.Vector3(), fh = new THREE.Vector3();
-  function wallsClear(pos, look, skip = 2.2) {
-    const n = pos.distanceTo(look);
+  let nearSkip = 2.2; // how close to the subject a wall may be without counting: its own building, if it's a place; a person has none
+  const lk2 = new THREE.Vector3();
+  function wallsClear(pos, look, skip = nearSkip) {
+    let n = pos.distanceTo(look);
+    if (n > 14 && sc.shot && sc.shot.type === 'look') { // a long view from a hill: only the near part has to be clear; roofs in the distance are the view
+      look = lk2.subVectors(look, pos).multiplyScalar(12 / n).add(pos); n = 12; skip = 0; }
     for (let i = 1; i <= 10; i++) { qq.lerpVectors(look, pos, i / 10); if (n * i / 10 > skip && blocked(qq)) return false; } // not the subject's own building
-    if (skip === 2.2 && sc.shot && sc.shot.type === 'two') for (const o of faces) { // a lamp post in front of one of them is as bad as a wall
-      fh.copy(o.p).addScaledVector(UP, o.h * 0.8); if (!wallsClear(pos, fh, 0.9)) return false;
+    if (skip !== 1.05 && sc.shot && sc.shot.type === 'two') for (const o of faces) { // a lamp post in front of one of them is as bad as a wall
+      fh.copy(o.p).addScaledVector(UP, o.h * 0.8); if (!wallsClear(pos, fh, 1.05)) return false;
     }
     return true;
   }
   const SWING = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0], [1.0, 0], [-1.0, 0], [0.7, 1.5], [-0.7, 1.5], [1.3, 0], [-1.3, 0], [1.7, 0], [-1.7, 0], [1.2, 1.5], [-1.2, 1.5], [1.57, 2.5], [-1.57, 2.5], [2.1, 0], [-2.1, 0], [0, 2.5], [0.35, 2.5], [-0.35, 2.5], [Math.PI, 0], [2.8, 0], [-2.8, 0], [0, 6], [1.4, 4], [-1.4, 4], [2.4, 4], [-2.4, 4]];
-  const best = new THREE.Vector3();
+  const best = new THREE.Vector3(), pivot = new THREE.Vector3();
   function unblock() {
     const s = sc.shot; if (!s) return;
     gatherBlockers();
+    // swing round the subject; but for a long look at something far off, swing round a point just ahead of the lens (not 100 m away)
+    pivot.copy(wantLook);
+    if (s.type === 'look') { const L = wantPos.distanceTo(wantLook); if (L > 6) pivot.lerpVectors(wantPos, wantLook, 5 / L); }
     const tryAt = (ang, lift) => {
-      q.subVectors(wantPos, wantLook); const c = Math.cos(ang), sn = Math.sin(ang);
+      q.subVectors(wantPos, pivot); const c = Math.cos(ang), sn = Math.sin(ang);
       const x = q.x * c + q.z * sn, z = -q.x * sn + q.z * c;
-      d.set(wantLook.x + x, wantPos.y + lift, wantLook.z + z);
+      d.set(pivot.x + x, wantPos.y + lift, pivot.z + z);
       return wallsClear(d, wantLook) ? peopleIn(d, wantLook) + backsIn(d) : Infinity;
     };
     // keep the angle it found while it still works, so the camera doesn't hunt about
@@ -237,12 +256,23 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     if (keepPos && keep <= low + 0.08) { wantPos.copy(keepPos); return; } // not enough better to be worth moving for
     if (s.type === 'two' && low > 1.2 && !s.fellBack) { // nowhere to stand for both of them: just the one who's talking
       const who = s.ids.find(id => id !== 'mote' && id !== 'whiskers' && id !== 'cat') || s.ids[0];
-      if (who) { s.type = 'close'; s.ids = [who]; s.swing = null; s.fellBack = true; return; }
+      const W = who && resolve(who);
+      if (W && (crowd().includes(who) || who === 'whiskers')) { // a person (a thing in the dirt doesn't get a close-up)
+        s.type = 'close'; s.ids = [who]; s.swing = null; s.fellBack = true; return; }
     }
     if (s.type === 'close' && low > 0.35 && s.ids[0] && s.ids[0] !== 'mote' && !s.fellBack) { // too crowded for a close-up: take them both in instead
       s.type = 'two'; s.ids = [s.ids[0], sc.partner && sc.partner !== s.ids[0] ? sc.partner : 'mote']; s.swing = null; s.fellBack = true; return;
     }
-    if (low < Infinity) { s.swing = bA; s.lift = bL; wantPos.copy(best); }
+    if (low === Infinity && s.type === 'close') { // walled in on the near side: anywhere at all that's clear
+      for (const [ang, lift] of SWING) { const v = tryAt(ang, lift); if (v < low) { low = v; bA = ang; bL = lift; best.copy(d); } }
+    }
+    if (low < Infinity) { s.swing = bA; s.lift = bL; wantPos.copy(best); return; }
+    // nowhere clear at all (the subject is indoors, or in a hole): behind Mote and over his shoulder, which is always outdoors
+    const m = resolve('mote');
+    if (m) {
+      d.subVectors(m.p, wantLook).setY(0); if (d.lengthSq() < 1e-4) fwd(m.yaw + Math.PI, d); d.normalize(); side.crossVectors(UP, d);
+      wantPos.copy(m.p).addScaledVector(d, 2.6).addScaledVector(side, 1.0).addScaledVector(UP, m.h + 1.2);
+    }
   }
 
   // gPos/gLook: where the gameplay camera would be. Returns true if the scene camera
@@ -253,7 +283,7 @@ export function createSceneCam(resolve, groundAt, blocked = () => false, crowd =
     if (shooting) {
       unblock();
       // the dialogue box covers the bottom of the screen: aim low so faces sit in the top half
-      if (sc.shot.type !== 'wide') wantLook.y -= wantPos.distanceTo(wantLook) * 0.15;
+      if (sc.shot.type !== 'wide') wantLook.y -= Math.min(wantPos.distanceTo(wantLook) * 0.15, 2.5);
     }
     if (!shooting) { wantPos.copy(gPos); wantLook.copy(gLook); }
     if (!sc.active) {
