@@ -175,11 +175,26 @@ export function createVillage(ctx) {
   function makeLantern(owner, i) {
     const g = new THREE.Group(); g.add(new THREE.Mesh(lanternGeo, lanternMat)); const c = new THREE.Mesh(capGeo, capMat); c.position.y = 0.2; g.add(c); scene.add(g);
     const a = i * 2.4, r = 0.18 + (i % 3) * 0.16;
+    if (owner === 'mote' && flags.myLantern) markLantern(g, flags.myLantern);
     return { owner, g, t: 0, from: new THREE.Vector3(), off: new THREE.Vector3(Math.cos(a) * r, (i % 4) * 0.2, Math.sin(a) * r), delay: i * 0.22 };
+  }
+  // the one Mote made at the lantern table: its pattern, dark on the paper, on all sides
+  const SYMBOL = { star: 'M32 6 L39 26 L60 26 L43 38 L50 58 L32 46 L14 58 L21 38 L4 26 L25 26 Z', moon: 'M40 8 A26 26 0 1 0 40 56 A20 20 0 1 1 40 8 Z', spiral: null };
+  let symTex = null;
+  function markLantern(g, pat) {
+    if (!symTex) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+      x.fillStyle = '#4a2410'; x.strokeStyle = '#4a2410'; x.lineWidth = 6; x.lineCap = 'round';
+      if (SYMBOL[pat]) x.fill(new Path2D(SYMBOL[pat]));
+      else { x.beginPath(); for (let t = 0; t < 14; t += 0.1) { const r = 3 + t * 2; x.lineTo(32 + Math.cos(t) * r, 32 + Math.sin(t) * r); } x.stroke(); }
+      symTex = new THREE.CanvasTexture(cv);
+    }
+    const m = new THREE.MeshBasicMaterial({ map: symTex, transparent: true, depthWrite: false });
+    for (let k = 0; k < 4; k++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), m); const a = k * Math.PI / 2; q.position.set(Math.sin(a) * 0.158, 0, Math.cos(a) * 0.158); q.rotation.y = a; g.add(q); }
   }
   function hangLanterns() { // after Lantern Night they stay in his hand
     if (fest.lanterns.length) return;
-    fest.lanterns = ['maple', 'hettie', 'pudding', 'bun', 'clover', 'pea', 'ida', 'fen', 'wick', 'mote'].map((o, i) => { const l = makeLantern(null, i); l.t = 99; return l; });
+    fest.lanterns = ['maple', 'hettie', 'pudding', 'bun', 'clover', 'pea', 'ida', 'fen', 'wick', 'mote'].map((o, i) => { const l = makeLantern(o === 'mote' ? 'mote' : null, i); l.t = 99; return l; });
     fest.released = true;
   }
   if (flags.lanternNight) hangLanterns();
@@ -661,6 +676,7 @@ export function createVillage(ctx) {
         ...song,
         L('bun', '...', { cam: 'close bun' }), L('bun', "there's a bit missing. there's always a bit missing."), L('bun', "i'll find it. i'm going to find it."),
         L('n', 'Everyone lets go of their lanterns.', { cam: crowd, act: releaseLanterns }),
+        ...(flags.myLantern ? [L('n', `Yours is the one with the ${flags.myLantern} on it. It goes up a little crooked, and then it straightens out.`, { cam: 'up lanterns slow' })] : []),
         L('n', "They don't drift away.", { cam: 'up lanterns slow' }),
         L('n', "They float up into the statue's open hand, and stay there, like they've been told to.", { cam: 'up hand slow' }),
         L('n', '[pause][pause]', { cam: 'hold' }),
