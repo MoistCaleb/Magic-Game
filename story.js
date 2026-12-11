@@ -676,7 +676,7 @@ export function createVillage(ctx) {
         ...song,
         L('bun', '...', { cam: 'close bun' }), L('bun', "there's a bit missing. there's always a bit missing."), L('bun', "i'll find it. i'm going to find it."),
         L('n', 'Everyone lets go of their lanterns.', { cam: crowd, act: releaseLanterns }),
-        ...(flags.myLantern ? [L('n', `Yours is the one with the ${flags.myLantern} on it. It goes up a little crooked, and then it straightens out.`, { cam: 'up lanterns slow' })] : []),
+        ...(flags.myLantern ? [L('n', `Yours is the one with the ${flags.myLantern} on it. It goes up a little crooked, and then it straightens out.`, { cam: 'hold' })] : []),
         L('n', "They don't drift away.", { cam: 'up lanterns slow' }),
         L('n', "They float up into the statue's open hand, and stay there, like they've been told to.", { cam: 'up hand slow' }),
         L('n', '[pause][pause]', { cam: 'hold' }),
