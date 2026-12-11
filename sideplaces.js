@@ -228,7 +228,7 @@ export function createSidePlaces(ctx) {
 
   // ---- the Old Quarry: dig, and the crater gives things back
   const QY = GEO.quarry, qc = at(QY.x, QY.z);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, r = 9.5 + (i % 3); const x = QY.x + Math.cos(a) * r, z = QY.z + Math.sin(a) * r; const b = K.box(1.6 + (i % 2), 1.2 + (i % 3) * 0.5, 1.4, stone, x, gy(x, z) + 0.5, z, 0.04); b.rotation.y = a; root.add(b); colliders.push({ x, z, rot: a, hw: (1.6 + (i % 2)) / 2, hd: 0.7 }); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, r = 9.5 + (i % 3); const x = QY.x + Math.cos(a) * r, z = QY.z + Math.sin(a) * r; const b = K.box(1.6 + (i % 2), 1.2 + (i % 3) * 0.5, 1.4, stone, x, gy(x, z) + 0.5, z, 0.04); b.rotation.y = a; root.add(b); colliders.push({ x, z, rot: a, hw: (1.6 + (i % 2)) / 2, hd: 0.7, top: 1.4 + (i % 3) * 0.5 }); }
   const mound = (p) => { const m = K.mesh(new THREE.SphereGeometry(0.7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), soil, p.x, p.y, p.z); m.scale.y = 0.45; root.add(m); return m; };
   const rise = (obj, to, dur = 1.4) => { const y0 = obj.position.y, t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / 1000 / dur); obj.position.y = y0 + (to - y0) * (1 - (1 - u) ** 3); if (u < 1) requestAnimationFrame(step); }; step(); };
   // melted armour: a breastplate that has run like wax
@@ -251,7 +251,7 @@ export function createSidePlaces(ctx) {
     g.beginPath(); g.ellipse(128, 170, 120, 18, 0, 0, Math.PI); g.stroke();
     g.fillStyle = 'rgba(20,10,10,.55)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(Math.random() * 256, Math.random() * 192, Math.random() * 14, 0, 6.3); g.fill(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    mural.add(K.box(2.4, 1.9, 0.3, stone, 0, 0.95, 0, 0.04)); colliders.push({ x: MP.x, z: MP.z, rot: mural.rotation.y, hw: 1.2, hd: 0.2 });
+    mural.add(K.box(2.4, 1.9, 0.3, stone, 0, 0.95, 0, 0.04)); colliders.push({ x: MP.x, z: MP.z, rot: mural.rotation.y, hw: 1.2, hd: 0.2, top: 2.0 });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.65), new THREE.MeshBasicMaterial({ map: tex })); face.position.set(0, 0.95, 0.16); mural.add(face); }
   // the husk: Mote-shaped, empty, like a cicada's skin. Sitting, facing the village.
   const HP = at(QY.x + 1.5, QY.z + 4.5), husk = new THREE.Group(); root.add(husk);

@@ -36,7 +36,7 @@ export function createWilds(ctx) {
     st.rotation.set(fallen ? 0 : (i % 2 - 0.5) * 0.08, -a, fallen ? 1.45 : 0); root.add(st);
     if (!fallen) colliders.push({ x, z, rot: -a, hw: 0.5, hd: 0.3 });
   }
-  const heart = K.box(1.2, 0.9, 1.2, stone, sc.x, sc.y + 0.4, sc.z, 0.04); root.add(heart); colliders.push({ x: sc.x, z: sc.z, rot: 0, hw: 0.6, hd: 0.6 });
+  const heart = K.box(1.2, 0.9, 1.2, stone, sc.x, sc.y + 0.4, sc.z, 0.04); root.add(heart); colliders.push({ x: sc.x, z: sc.z, rot: 0, hw: 0.6, hd: 0.6, top: 1.0 });
   S('stones', sc, 1.5);
   ctx.addTarget({ id: 'stones', at: () => V(sc.x, sc.y, sc.z + 1.6), r: 1.8, label: 'TOUCH', when: () => !flags.stonesTouched });
   scripts.stones = () => [

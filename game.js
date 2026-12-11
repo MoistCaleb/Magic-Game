@@ -790,6 +790,49 @@ function killEnemy(e, pal) {
 const projectiles = [];
 function addProjectile(o) { scene.add(o.mesh); projectiles.push(o); return o; }
 
+// Charging: slow spells (the Singularity's orb, a fireball still finding its feet) can be fed by fast ones.
+// Aim a bolt, a fireball or a chain at one and it flies into it instead, and the slow spell hits harder.
+// Each chargeable: { pos, r, takes: (kind) => bool, live: () => bool, feed: (kind, at) => void }
+const chargeables = [];
+const FEED_COLOR = { bolt: '#9fdcff', fireball: '#ffb347', chain: '#e6d6ff' };
+function chargeTarget(kind, dir, from = player.pos, maxD = 32, cone = 0.5) {
+  let best = null, bd = maxD;
+  for (let i = chargeables.length - 1; i >= 0; i--) {
+    const c = chargeables[i];
+    if (!c.live()) { chargeables.splice(i, 1); continue; }
+    if (!c.takes(kind)) continue;
+    const dx = c.pos.x - from.x, dz = c.pos.z - from.z, d = Math.hypot(dx, dz);
+    if (d > bd) continue;
+    if (dir && d > 1.2) { const dl = Math.hypot(dir.x, dir.z) || 1; if (Math.acos(Math.max(-1, Math.min(1, (dx * dir.x + dz * dir.z) / (d * dl)))) > cone) continue; } // roughly where the stroke pointed
+    best = c; bd = d;
+  }
+  return best;
+}
+// a projectile that chases a chargeable and pours itself in
+function feedShot(mesh, ch, kind, speed, trail) {
+  addProjectile({ mesh, pos: mesh.position, vel: new THREE.Vector3(), life: 4, radius: 0.4, age: 0, trail,
+    steer(dt) {
+      this.age += dt;
+      if (!ch.live()) { this.life = 0; return; }
+      const want = tmpV.subVectors(ch.pos, this.pos), d = want.length();
+      if (d < ch.r + 0.5) { this.fed = true; this.life = 0; ch.feed(kind, this.pos.clone()); return; }
+      this.vel.copy(want).multiplyScalar(Math.min(speed, 10 + this.age * speed * 3) / d); mesh.lookAt(ch.pos);
+    },
+    onEnemy() { return false; }, // it's going past them, up into the orb
+    onExpire() { if (!this.fed) P.burst(this.pos, 20, 6, PAL.arcane, 0.3, 0.3); },
+  });
+}
+// the flourish when something is fed: a flash in its colour and a number for what it added
+function fedFx(at, kind, add) {
+  const pal = kind === 'fireball' ? PAL.fire : kind === 'chain' ? PAL.bolt : PAL.arcane;
+  P.burst(at, 50, 9, pal, 0.5, 0.45);
+  flashLight(at, kind === 'fireball' ? 0xff7a1a : 0x9a8bff, 50, 0.2, 18);
+  shockwave(at, 2.6, new THREE.Color(2, 1.4, 4), 0.25, 0);
+  popNumber(at, '+' + Math.round(add), FEED_COLOR[kind], true);
+  sfx('hit'); vibrate(12);
+  if (!flags.chargeSeen) { flags.chargeSeen = true; quests.notify('CHARGED', 'fast spells feed slow ones', FEED_COLOR[kind]); }
+}
+
 // =====================================================================
 //  SPELLS
 // =====================================================================
@@ -816,6 +859,14 @@ function castBolt(target, fallbackDir) {
   dist = Math.min(dist, BOLT.maxRange);
   faceTowards(dir);
   const start = player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(dir, 0.9);
+  const ch = chargeTarget('bolt', dir);
+  if (ch) { // drawn toward something that's charging: straight into it
+    const mesh = new THREE.Group(), core = new THREE.Mesh(sphereGeo, MAT.boltCore), halo = new THREE.Mesh(sphereGeo, MAT.boltHalo);
+    core.scale.set(0.16, 0.16, 0.6); halo.scale.set(0.35, 0.35, 1.1); mesh.add(core, halo); mesh.position.copy(start);
+    P.burst(start, 25, 8, PAL.arcane, 0.35, 0.3); flashLight(start, 0x6fb3ff, 12, 0.15);
+    feedShot(mesh, ch, 'bolt', BOLT.speed, function () { for (let i = 0; i < 3; i++) P.spawn(this.pos.x, this.pos.y, this.pos.z, (Math.random() - .5) * 2, (Math.random() - .5) * 2, (Math.random() - .5) * 2, ...PAL.arcane[i % 3], 0.35, 0.25); });
+    sfx('bolt'); return;
+  }
   const land = player.pos.clone().addScaledVector(dir, dist); land.y = groundAt(land.x, land.z) + 0.3;
   const travel = Math.max(0.08, start.distanceTo(land) / BOLT.speed);
   const mesh = new THREE.Group();
@@ -898,7 +949,9 @@ function explode(pos, radius, dmg, pal, big = 1, numColor = '#ffb347', crater = 
 const FIREBALL_CRATER = { r: 2.6, depth: 0.7, rim: 0.25, heat: 0.85, debris: 7 };
 function castFireball() {
   const target = nearestEnemy(player.pos, 40);
-  const dir = target ? tmpV.subVectors(target.pos, player.pos).setY(0).normalize().clone()
+  const ch = chargeTarget('fireball', null, player.pos, 40); // an orb up there gathering: feed it
+  const dir = ch ? tmpV.subVectors(ch.pos, player.pos).setY(0).normalize().clone()
+    : target ? tmpV.subVectors(target.pos, player.pos).setY(0).normalize().clone()
     : new THREE.Vector3(Math.sin(player.facing), 0, Math.cos(player.facing));
   faceTowards(dir);
   const start = tipWorld();
@@ -908,6 +961,15 @@ function castFireball() {
   mesh.add(core, shellM); mesh.position.copy(start);
   P.burst(start, 50, 10, PAL.fire, 0.5, 0.4);
   flashLight(start, 0xff7a1a, 24, 0.25);
+  if (ch) {
+    feedShot(mesh, ch, 'fireball', 26, function () { shellM.scale.setScalar(0.65 + Math.sin(this.age * 40) * 0.08); for (let i = 0; i < 5; i++) { const c = PAL.fire[(Math.random() * 4) | 0]; P.spawn(this.pos.x + (Math.random() - .5) * .5, this.pos.y + (Math.random() - .5) * .5, this.pos.z + (Math.random() - .5) * .5, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, c[0], c[1], c[2], 0.55, 0.4, { drag: 3, sizeEnd: 0.1 }); } });
+    sfx('fireball'); return;
+  }
+  // a fireball starts slow: catch it with a bolt (or three) and it goes off bigger
+  let charge = 0, gone = false;
+  const boom = (at) => { gone = true; const k = 1 + charge * 0.5; explode(at, 4 * (1 + charge * 0.3), 60 * k, PAL.fire, 1 + charge * 0.35, undefined, charge ? { ...FIREBALL_CRATER, r: FIREBALL_CRATER.r * (1 + charge * 0.3), depth: FIREBALL_CRATER.depth * k } : FIREBALL_CRATER); };
+  chargeables.push({ pos: mesh.position, r: 0.9, takes: (k) => k === 'bolt' && charge < 3, live: () => !gone,
+    feed(kind, at) { charge++; core.scale.setScalar(0.38 * (1 + charge * 0.3)); shellM.material = MAT.fireShell; mesh.scale.setScalar(1 + charge * 0.3); fedFx(at, kind, 30); } });
   addProjectile({
     mesh, pos: mesh.position, vel: dir.clone().multiplyScalar(6).setY(3), life: 3, radius: 0.8, target, age: 0,
     trail(dt) {
@@ -927,9 +989,9 @@ function castFireball() {
       want.normalize().multiplyScalar(Math.min(32, 8 + this.age * 45));
       this.vel.lerp(want, Math.min(1, dt * 6));
     },
-    onEnemy() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); return true; },
-    onGround() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); },
-    onExpire() { explode(this.pos, 4, 60, PAL.fire, 1, undefined, FIREBALL_CRATER); },
+    onEnemy() { boom(this.pos); return true; },
+    onGround() { boom(this.pos); },
+    onExpire() { boom(this.pos); },
   });
   sfx('fireball');
 }
@@ -1050,8 +1112,12 @@ function lightningBolt(a, b, dur = 0.4, jag = 1.6) {
 function castChain() {
   let from = tipWorld();
   const hit = new Set();
-  let cur = nearestEnemy(player.pos, 16);
   player.castAnim = 0.4;
+  const ch = chargeTarget('chain', null, player.pos, 24);
+  if (ch) { // the lightning goes up into the orb first, and comes down out of it
+    const to = ch.pos.clone(); lightningBolt(from, to, 0.45, 1.6); ch.feed('chain', to);
+    from = to; }
+  let cur = nearestEnemy(ch ? new THREE.Vector3(ch.pos.x, groundAt(ch.pos.x, ch.pos.z), ch.pos.z) : player.pos, ch ? 20 : 16);
   if (!cur) {
     // No target: call lightning down around yourself
     for (let i = 0; i < 4; i++) {
@@ -1246,16 +1312,21 @@ function castSingularity() {
   const start = tipWorld();
   const hover = new THREE.Vector3(target.x + (player.pos.x - target.x) * 0.15, target.y + 11, target.z + (player.pos.z - target.z) * 0.15);
   const impactAt = target.clone();
-  let magmaR = 0, absorbed = 0, spawnAcc = 0, chargePlayed = false, slamPlayed = false;
+  let magmaR = 0, absorbed = 0, spawnAcc = 0, chargePlayed = false, slamPlayed = false, ft = 0, bonus = 0, fedPulse = 0;
   const tG = ULT.launch, tH = tG + ULT.gather, tS = tH + ULT.heat, tEnd = tS + ULT.slam;
+  // while it hangs there gathering, blast it: every bolt, fireball and chain makes the slam bigger
+  const FEED = { bolt: 30, fireball: 75, chain: 50 };
+  chargeables.push({ pos: orb.position, get r() { return Math.max(1.2, magmaR * 0.9); }, takes: () => true, live: () => ft > tG * 0.6 && ft < tS,
+    feed(kind, at) { const add = FEED[kind] * (bonus > 300 ? 0.5 : 1); bonus += add; fedPulse = 1; fedFx(at, kind, add); juice.shake = Math.max(juice.shake, 0.3); } });
   player.castAnim = 0.6;
   camFocus.p.copy(impactAt); camFocus.h = hover.y - impactAt.y; camFocus.hold = tEnd + 2.2;
   sfx('ultLaunch'); screenFlash('rgba(120,40,255,1)', 0.15);
   addFx(orb, tEnd, (fx) => {
-    const t = fx.t, dt = fx.dt;
+    const t = fx.t, dt = fx.dt; ft = t;
     magmaMat.uniforms.uTime.value = time;
+    fedPulse = Math.max(0, fedPulse - dt * 3);
     halo.quaternion.copy(camera.quaternion); halo2.quaternion.copy(camera.quaternion);
-    const pulse = 1 + Math.sin(t * 22) * 0.08;
+    const pulse = 1 + Math.sin(t * 22) * 0.08 + fedPulse * 0.35 + Math.min(0.4, bonus / 900);
     if (t < tG) { // ---- launch: orb streaks up from the staff
       const k = t / tG, e = 1 - Math.pow(1 - k, 3);
       orb.position.lerpVectors(start, hover, e); orb.position.y += Math.sin(k * Math.PI) * 2;
@@ -1321,12 +1392,14 @@ function castSingularity() {
     }
   }, () => {
     halo.material.dispose(); halo2.material.dispose();
-    singularityImpact(impactAt);
+    singularityImpact(impactAt, bonus);
   });
 }
 
-function singularityImpact(p) {
-  const { craterR, craterDepth, blastR, dmg } = ULT;
+function singularityImpact(p, bonus = 0) {
+  const grow = 1 + Math.min(0.5, bonus / 800); // fed: wider and deeper, and it hurts more
+  const craterR = ULT.craterR * grow, craterDepth = ULT.craterDepth * grow, blastR = ULT.blastR * grow, dmg = ULT.dmg + bonus;
+  if (bonus) popNumber(p.clone().setY(p.y + 4), 'OVERCHARGED +' + Math.round(bonus), '#ffd36b', true);
   breakProps(p, blastR);
   terrain.deform(p.x, p.z, craterR, craterDepth, { rim: 1.3, heat: 1, heatR: craterR * 1.1, scorch: 1 });
   for (const e of enemies) {

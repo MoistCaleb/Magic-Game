@@ -75,7 +75,7 @@ export function createVillage(ctx) {
       const st = K.mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.2, 14), wood, STUMP.x, y + 0.4, STUMP.z); scene.add(st); statics.push(st);
       const top = new THREE.Mesh(new THREE.CircleGeometry(1.08, 14), ring); top.rotation.x = -Math.PI / 2; top.position.set(STUMP.x, y + 1.01, STUMP.z); scene.add(top); statics.push(top);
       for (let i = 0; i < 5; i++) { const a = i * 1.26, r = K.limb(new THREE.Vector3(STUMP.x + Math.cos(a) * 1.1, y + 0.3, STUMP.z + Math.sin(a) * 1.1), new THREE.Vector3(STUMP.x + Math.cos(a) * 1.9, y - 0.1, STUMP.z + Math.sin(a) * 1.9), 0.18, wood); scene.add(r); statics.push(r); }
-      colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2 });
+      colliders.push({ x: STUMP.x, z: STUMP.z, rot: 0, hw: 1.2, hd: 1.2, top: 1.0 });
     }
     // the Lost & Found board, the well, Ida's chalkboard and Fen's millpond
     {
@@ -95,7 +95,7 @@ export function createVillage(ctx) {
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), K.basic(0x0a0812)); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.7; w.add(hole);
       for (const s2 of [-1, 1]) w.add(K.box(0.12, 1.6, 0.12, K.toon(0x5a3b2c, 0.1), s2 * 0.85, 1.2, 0, 0.03));
       const roofW = K.inkBox(new THREE.Mesh(prism, K.toon(0x6a5a8a, 0.15)), 0.06); roofW.scale.set(2.2, 0.5, 0.8); roofW.position.y = 2.2; w.add(roofW);
-      statics.push(w); colliders.push({ x: WELL.x, z: WELL.z, rot: 0, hw: 1, hd: 1 });
+      statics.push(w); colliders.push({ x: WELL.x, z: WELL.z, rot: 0, hw: 1, hd: 1, top: 2.8 }); // it has a little roof
     }
     {
       const y = groundAt(SCHOOL.x, SCHOOL.z), cb = new THREE.Group(); cb.position.set(SCHOOL.x, y, SCHOOL.z); cb.rotation.y = 0.6; scene.add(cb);
@@ -113,7 +113,7 @@ export function createVillage(ctx) {
       const rod = K.limb(new THREE.Vector3(POND.x + 0.4, POND.y - 0.5, POND.z - 0.3), new THREE.Vector3(POND.x - 0.5, POND.y + 1.7, POND.z + 0.5), 0.025, K.toon(0x8a5a32)); scene.add(rod);
       pond.rod = rod; rod.visible = Q.stage('rod') < 20;
       statics.push(bank); loose.push(water, rod);
-      pond.col = { x: POND.x, z: POND.z, rot: 0, hw: POND.r * 0.8, hd: POND.r * 0.8 }; colliders.push(pond.col);
+      pond.col = { x: POND.x, z: POND.z, rot: 0, hw: POND.r * 0.8, hd: POND.r * 0.8, top: 0.3 }; colliders.push(pond.col);
     }
     moteStar = houses.mote.group.userData.star;
     for (const c of chimneys) c.updateMatrixWorld(true);
@@ -363,7 +363,9 @@ export function createVillage(ctx) {
     if (pt.y > groundAt(pt.x, pt.z) + 8.5) return false; // above the rooftops
     for (const c of colliders) {
       const dx = pt.x - c.x, dz = pt.z - c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
-      if (Math.abs(dx * cs - dz * sn) < c.hw + 0.8 && Math.abs(dx * sn + dz * cs) < c.hd + 0.8) return true; // roofs hang over the walls
+      if (c.top != null && pt.y > groundAt(c.x, c.z) + c.top + 0.15) continue; // over a low thing (a bench, a pond, a broken wall)
+      const m = c.top != null ? 0.25 : 0.8;
+      if (Math.abs(dx * cs - dz * sn) < c.hw + m && Math.abs(dx * sn + dz * cs) < c.hd + m) return true; // roofs hang over the walls
     }
     return false;
   }, () => (state.indoor ? [] : Object.keys(npcs).concat(ext.npcs ? Object.keys(ext.npcs) : [])));

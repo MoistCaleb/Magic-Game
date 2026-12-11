@@ -74,7 +74,7 @@ export function createEmber(ctx) {
     const g = new THREE.Group(); g.position.set(C.x + x, at(x, z), C.z + z); g.rotation.y = rot; root.add(g);
     g.add(K.box(w, h, 0.45, stone, 0, h / 2 - 0.2, 0, 0.04));
     for (let k = 0; k < 3; k++) g.add(K.box(w / 3 * 0.9, 0.3 + Math.random() * 0.5, 0.46, scorchM, (k - 1) * w / 3, h - 0.1 + Math.random() * 0.2, 0, 0.03)); // jagged, burnt tops
-    colliders.push({ x: C.x + x, z: C.z + z, rot, hw: w / 2, hd: 0.3 });
+    colliders.push({ x: C.x + x, z: C.z + z, rot, hw: w / 2, hd: 0.3, top: h + 0.3 });
   }
   // a workbench, still with her tools on it
   const bench = V(1.6, 0, -1.8);
@@ -83,14 +83,14 @@ export function createEmber(ctx) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(K.box(0.1, 0.9, 0.1, wood, sx * 0.85, 0.45, sz * 0.35, 0.03));
     g.add(K.box(0.36, 0.06, 0.26, paper, -0.4, 0.99, 0, 0.02)); // notebook
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.25, 8), K.toon(0x7fb0a0, 0.3)); jar.position.set(0.5, 1.08, 0.1); g.add(jar);
-    colliders.push({ x: C.x + bench.x, z: C.z + bench.z, rot: 0.3, hw: 1.0, hd: 0.45 }); }
+    colliders.push({ x: C.x + bench.x, z: C.z + bench.z, rot: 0.3, hw: 1.0, hd: 0.45, top: 1.2 }); }
   // a fallen shelf, books everywhere
   const shelf = V(-3.2, 0, 1.6);
   { const g = new THREE.Group(); g.position.set(C.x + shelf.x, at(shelf.x, shelf.z), C.z + shelf.z); g.rotation.set(0, -0.6, 0); root.add(g);
     const s = K.box(2.2, 0.35, 0.7, wood, 0, 0.18, 0, 0.04); s.rotation.z = 0.12; g.add(s);
     const cols = [0xc0504d, 0x4a6a9a, 0x7fb069, 0xd9a066];
     for (let k = 0; k < 7; k++) { const b = K.box(0.28, 0.06, 0.2, K.toon(cols[k % 4], 0.2), -1.1 + Math.random() * 2.2, 0.04, 0.6 + Math.random() * 0.6, 0.02); b.rotation.y = Math.random() * 3; g.add(b); }
-    colliders.push({ x: C.x + shelf.x, z: C.z + shelf.z, rot: -0.6, hw: 1.1, hd: 0.35 }); }
+    colliders.push({ x: C.x + shelf.x, z: C.z + shelf.z, rot: -0.6, hw: 1.1, hd: 0.35, top: 0.5 }); }
   // and in the middle, burnt into the floor: a spiral
   const mid = V(0.4, 0, 1.2);
   { const pts = []; for (let k = 0; k <= 80; k++) { const t = k / 80, a = t * Math.PI * 5, r = 2.6 * (1 - t) + 0.15; const x = mid.x + Math.cos(a) * r, z = mid.z + Math.sin(a) * r; pts.push(V(C.x + x, at(x, z) + 0.05, C.z + z)); }

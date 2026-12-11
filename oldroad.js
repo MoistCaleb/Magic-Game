@@ -43,14 +43,14 @@ export function createOldRoad(ctx) {
     for (const sx of [-1, 1]) g.add(K.box(0.12, 0.8, 0.7, dark, sx * 0.8, 0.4, 0, 0.03));
     for (const sz of [-1, 1]) g.add(K.box(1.9, 0.1, 0.32, wood, 0, 0.45, sz * 0.75, 0.03));
     g.add(K.mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.2, 8), K.toon(0xc8a86a, 0.3), 0.4, 0.96, 0.1));
-    colliders.push({ x: t.x, z: t.z, rot: 0, hw: 1.0, hd: 0.5 });
+    colliders.push({ x: t.x, z: t.z, rot: 0, hw: 1.0, hd: 0.5, top: 1.1 });
   }
   const fireAt = V(I.x + 0.4, 0, I.z - 9.5); fireAt.y = gy(fireAt.x, fireAt.z);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; root.add(K.mesh(new THREE.DodecahedronGeometry(0.22), K.toon(0x6a6478, 0.12), fireAt.x + Math.cos(a) * 0.75, fireAt.y + 0.08, fireAt.z + Math.sin(a) * 0.75)); }
   for (let i = 0; i < 3; i++) { const l = K.box(0.9, 0.14, 0.14, dark, fireAt.x, fireAt.y + 0.15, fireAt.z, 0.02); l.rotation.y = i * 1.05; root.add(l); }
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.4, 0.35) })); flame.position.copy(fireAt).setY(fireAt.y + 0.15); root.add(flame);
-  colliders.push({ x: fireAt.x, z: fireAt.z, rot: 0, hw: 0.7, hd: 0.7 });
-  for (const [dx, dz] of [[4.6, -1.4], [5.2, -0.6], [-4.4, -1.2]]) { const b = K.mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.95, 12), wood, I.x + dx, gy(I.x + dx, I.z + dz) + 0.47, I.z + dz); root.add(b); colliders.push({ x: I.x + dx, z: I.z + dz, rot: 0, hw: 0.4, hd: 0.4 }); }
+  colliders.push({ x: fireAt.x, z: fireAt.z, rot: 0, hw: 0.7, hd: 0.7, top: 1.0 });
+  for (const [dx, dz] of [[4.6, -1.4], [5.2, -0.6], [-4.4, -1.2]]) { const b = K.mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.95, 12), wood, I.x + dx, gy(I.x + dx, I.z + dz) + 0.47, I.z + dz); root.add(b); colliders.push({ x: I.x + dx, z: I.z + dz, rot: 0, hw: 0.4, hd: 0.4, top: 1.0 }); }
 
   // ---- the people in the yard
   const npcs = {};
@@ -59,7 +59,7 @@ export function createOldRoad(ctx) {
     v.group.position.copy(pos).setY(pos.y - sit); v.group.rotation.y = yaw; root.add(v.group);
     npcs[id] = { v, pos, yaw, sit, h };
     ctx.addTarget({ id, at: () => pos, r: 2.3, label: 'TALK' });
-    if (!sit) colliders.push({ x: pos.x, z: pos.z, rot: 0, hw: 0.4, hd: 0.4 });
+    if (!sit) colliders.push({ x: pos.x, z: pos.z, rot: 0, hw: 0.4, hd: 0.4, top: 1.0 });
     return v;
   }
   // Marrow keeps the inn. She is polishing the same mug she was polishing last time.
