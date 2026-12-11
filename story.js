@@ -360,13 +360,13 @@ export function createVillage(ctx) {
     if (state.indoor) return ctx.interiors.blocked(ctx.interiors.rooms[state.indoor], pt); // inside a cottage, the statue, a lamp post, or somebody
     for (const id in npcs) { const q = npcs[id].pos; if ((pt.x - q.x) ** 2 + (pt.z - q.z) ** 2 < 0.8 && pt.y < q.y + (HEAD[id] || 1.5) + 0.5) return true; }
     if ((pt.x - cat.pos.x) ** 2 + (pt.z - cat.pos.z) ** 2 < 0.7 && pt.y < cat.pos.y + 1.6) return true;
-    if (pt.y > groundAt(pt.x, pt.z) + 5.5) return false;
+    if (pt.y > groundAt(pt.x, pt.z) + 8.5) return false; // above the rooftops
     for (const c of colliders) {
       const dx = pt.x - c.x, dz = pt.z - c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
       if (Math.abs(dx * cs - dz * sn) < c.hw + 0.8 && Math.abs(dx * sn + dz * cs) < c.hd + 0.8) return true; // roofs hang over the walls
     }
     return false;
-  });
+  }, () => (state.indoor ? [] : Object.keys(npcs).concat(ext.npcs ? Object.keys(ext.npcs) : [])));
 
   // ---- scripts. `talks` counts visits so lines move on; flags change what people know.
   const L = (who, text, extra) => ({ who, text, ...extra });
@@ -1087,12 +1087,12 @@ export function createVillage(ctx) {
       const pd = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
       let walking = false;
       if (n.stand) { n.pos.x = n.stand.x; n.pos.z = n.stand.z; n.yaw = n.stand.yaw; }
-      else if (id === 'wick' && speakerId !== 'wick' && pd > 3.2) { // Wick walks from lamp to lamp round the square
+      else if (id === 'wick' && speakerId !== 'wick' && pd > 3.2 && !dlg.active) { // Wick walks from lamp to lamp round the square
         const a = n.lamp * Math.PI / 2 + Math.PI / 4, tx = sq.x + Math.cos(a) * (sq.r + 1.8), tz = sq.z + Math.sin(a) * (sq.r + 1.8);
         const dx = tx - n.pos.x, dz = tz - n.pos.z, dd = Math.hypot(dx, dz);
         if (dd > 0.2) { n.pos.x += dx / dd * Math.min(dd, dt * 1.3); n.pos.z += dz / dd * Math.min(dd, dt * 1.3); n.yaw = Math.atan2(dx, dz); walking = true; }
         else { n.yaw = Math.atan2(sq.x + Math.cos(a) * (sq.r + 0.8) - n.pos.x, sq.z + Math.sin(a) * (sq.r + 0.8) - n.pos.z); if ((n.wait -= dt) <= 0) { n.lamp = (n.lamp + 1) % 4; n.wait = 7; } }
-      } else if (id === 'bun' && speakerId !== 'bun' && pd > 3.5) { // Bun runs laps around the statue
+      } else if (id === 'bun' && speakerId !== 'bun' && pd > 3.5 && !dlg.active) { // Bun runs laps around the statue
         n.orbit += dt * 0.55;
         n.pos.set(sq.x + Math.cos(n.orbit) * 3.6, 0, sq.z + Math.sin(n.orbit) * 3.6);
         n.yaw = Math.atan2(-Math.sin(n.orbit), Math.cos(n.orbit));
@@ -1102,7 +1102,7 @@ export function createVillage(ctx) {
       n.v.group.position.copy(n.pos);
       let dr2 = n.yaw - n.v.group.rotation.y; dr2 = Math.atan2(Math.sin(dr2), Math.cos(dr2));
       n.v.group.rotation.y += dr2 * Math.min(1, dt * 6);
-      animVillager(n.v, dt, time, 0, walking ? 0.5 : id === 'bun' && !n.stand && speakerId !== 'bun' && pd > 3.5 ? 1 : 0);
+      animVillager(n.v, dt, time, 0, walking ? 0.5 : id === 'bun' && !n.stand && speakerId !== 'bun' && pd > 3.5 && !dlg.active ? 1 : 0);
     }
     if (twinLink) twinLink.update(npcs.clover.v, npcs.pea.v, time);
     // the statue's weathervane star spins; chimneys smoke
