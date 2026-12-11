@@ -182,9 +182,9 @@ export function makeVillager(K, o) {
     const hatM = K.toon(0x2a2236, 0.15), band = K.toon(o.trim ?? 0xd94a5a, 0.2);
     const brim = K.mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), hatM, 0, 0.42, 0); head.add(brim);
     const crown = K.mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.62, 18), hatM, 0, 0.74, 0); head.add(crown);
-    head.add(K.mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.1, 18), band, 0, 0.5, 0, 0));
+    const hb = K.mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.1, 18), band, 0, 0.5, 0, 0); head.add(hb);
     const sash = K.mesh(new THREE.TorusGeometry(0.47, 0.05, 6, 24), band, 0, 0.5, 0.02); sash.rotation.set(Math.PI / 2, 0.55, 0); sash.scale.set(1, 0.72, 1); rig.add(sash);
-    x.hat = crown; x.sash = sash;
+    x.hat = crown; x.sash = sash; x.hatParts = [brim, crown, hb];
   }
   if (o.style === 'pigtails') { // the twins: two round buns, one each side
     x.tails = [-1, 1].map(s => { const t = K.mesh(new THREE.SphereGeometry(0.17, 10, 8), hair, 0.46 * s, 0.12, -0.08); head.add(t); return t; });
@@ -201,13 +201,13 @@ export function makeVillager(K, o) {
     const hatM = K.toon(0xf2c43a, 0.2);
     const cap = K.mesh(new THREE.SphereGeometry(0.55, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), hatM, 0, 0.08, -0.02); head.add(cap);
     const brim = K.mesh(new THREE.CylinderGeometry(0.66, 0.74, 0.05, 20), hatM, 0, 0.12, -0.08); brim.rotation.x = 0.18; head.add(brim);
-    x.hat = cap;
+    x.hat = cap; x.brim = brim;
   }
   if (o.style === 'brim') { // Wick: a wide hat pulled low, so you never quite see his eyes
     const hatM = K.toon(0x2e2a3a, 0.15);
     const brim = K.mesh(new THREE.CylinderGeometry(0.78, 0.8, 0.05, 22), hatM, 0, 0.16, 0.02); brim.rotation.x = 0.12; head.add(brim);
     const crown = K.mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.42, 18), hatM, 0, 0.38, -0.02); head.add(crown);
-    x.hat = crown;
+    x.hat = crown; x.brim = brim;
   }
   // held props
   if (o.prop === 'rod') { // a fishing rod held out over the water

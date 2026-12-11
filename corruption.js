@@ -37,10 +37,29 @@ function snapHead(v, dt, look) { // the head doesn't turn, it's just pointing so
 //   Hettie: a weevil. Kneads and never stops; then a shell on her back, more
 //           eyes, a second pair of hands under the apron; at the end the shell
 //           splits, a long snout grows out of her face, six legs, bent over.
+//   Pudding: a ladybird. Rehearses the speech under his breath, nodding on
+//           the beat; then a red shell under the coat tails, clubbed antennae
+//           through the top hat, black spots where he blushes; at the end the
+//           hat rides on the antennae, the shell opens on wings, and every
+//           spot on it blinks at once.
+//   Clover & Pea: one centipede. They move together, to the frame; then
+//           antennae out of the pigtails, plates down their backs, a fringe of
+//           little legs; at the end a long body joins them, and they hold hands.
+// The real ones know, and hide it:
+//   Ida:    a lacewing. Gloves, hands behind her back, always touching her
+//           glasses; then antennae pinned flat in her hair and gold eyes behind
+//           the lenses; at the end the eyes push past the rims, a second pair
+//           of gloved hands folded across her chest, wings like a tent.
+//   Fen:    a dragonfly. Arms wrapped in fishing net, still and then not;
+//           then the arms are longer, the hat pulled down over huge eyes, a
+//           tail; at the end four wings tied flat, and a jaw that shoots out.
+//   Wick:   a firefly. The hat lower, a glow under the coat; then a lit
+//           abdomen under the coat tails, antennae down over his face; at the
+//           end long legs, and the light flashes four, then one.
 export function corruptVillager(K, v, id, tier) {
   if (tier <= 0) return;
   v.uncanny = tier;
-  ({ maple, bun, hettie })[id]?.(K, v, tier);
+  ({ maple, bun, hettie, pudding, clover: twin, pea: twin, ida, fen, wick })[id]?.(K, v, tier);
 }
 
 function maple(K, v, tier) {
@@ -177,6 +196,217 @@ function hettie(K, v, tier) {
     lowHands.forEach((h, i) => h.position.z = 0.36 + Math.sin(t * 6 + 1.5 + i) * 0.06);
     snapHead(v, dt, look);
     if (tier >= 3) { v.rig.rotation.x = 0.4; v.head.rotation.x = -0.3; }
+  };
+}
+
+const NETM = new THREE.MeshBasicMaterial({ color: 0x23302e, wireframe: true });
+const quarter = (s) => new THREE.SphereGeometry(1, 12, 8, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI, 0, Math.PI / 2).rotateX(-Math.PI / 2); // one half of a dome facing back
+const _q = new THREE.Vector3(0, 0, 1);
+function stud(mesh, at, n) { mesh.position.copy(at); mesh.quaternion.setFromUnitVectors(_q, n); return mesh; }
+
+function pudding(K, v, tier) {
+  const { head, rig, hands, x } = v, h0 = hands.map(h => h.position.clone()), hat0 = x.hatParts.map(m => m.position.y);
+  const elytra = [], spots = [], wings = [], low = [];
+  if (tier >= 2) {
+    const red = new THREE.MeshPhongMaterial({ color: 0xd8302a, specular: 0xffd8c8, shininess: 90, emissive: 0x220404 }), blk = new THREE.MeshPhongMaterial({ color: 0x120c14, specular: 0x8fe8b8, shininess: 80 });
+    // a round red shell, under the coat tails
+    for (const s of [-1, 1]) {
+      const p = new THREE.Group(); p.position.set(0, 0.46, -0.56); p.userData.s = s; rig.add(p); elytra.push(p);
+      const R = V(0.58, 0.55, 0.36), m = K.ink(new THREE.Mesh(quarter(s), red)); m.scale.copy(R); p.add(m);
+      for (const d of [V(0.45, 0.45, -0.77), V(0.72, -0.15, -0.68), V(0.3, -0.55, -0.78)]) {
+        d.x *= s; d.normalize(); const sp = new THREE.Group(); stud(sp, V(d.x * R.x, d.y * R.y, d.z * R.z).multiplyScalar(1.01), V(d.x / R.x, d.y / R.y, d.z / R.z).normalize()); p.add(sp);
+        const dot = new THREE.Mesh(ball, blk); dot.scale.set(0.09, 0.09, 0.02); sp.add(dot); spots.push(sp);
+        if (tier >= 3) { const hi = new THREE.Mesh(ball, HI); hi.scale.set(0.025, 0.025, 0.01); hi.position.set(0.025, 0.03, 0.02); sp.add(hi); }
+      }
+    }
+    // clubbed antennae, up through the crown of the hat
+    for (const s of [-1, 1]) {
+      const a = V(0.1 * s, tier >= 3 ? 0.4 : 0.98, 0.05), k = V(0.14 * s, tier >= 3 ? 1.2 : 1.32, 0.12), tip = V(0.3 * s, tier >= 3 ? 1.32 : 1.42, 0.34);
+      head.add(bone(a, k, 0.018), bone(k, tip, 0.016)); const c = new THREE.Mesh(ball, LEGM); c.scale.set(0.04, 0.04, 0.06); c.position.copy(tip); head.add(c);
+    }
+    // where he blushes, two black spots
+    for (const b of v.blush) { b.material = blk; b.scale.set(0.7, 0.7, 0.3); }
+  }
+  if (tier >= 3) {
+    // the hat rides on the antennae now; the shell opens on wings
+    for (const m of x.hatParts) m.position.y += 0.55;
+    for (const p of elytra) { p.rotation.set(-0.25, p.userData.s * 0.55, 0); const w = new THREE.Mesh(ball, WINGM); w.scale.set(0.34, 0.55, 0.02); w.position.set(0.36 * p.userData.s, -0.12, -0.22); w.rotation.z = 0.5 * p.userData.s; p.add(w); wings.push(w); }
+    // six legs under the coat, and a second, smaller pair of hands holding the speech
+    for (const f of v.feet) f.visible = false;
+    for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, row = i >> 1, L = makeLeg(s, 0.22, 0.26, 0.026); L.hip.position.set(0.32 * s, 0.22, 0.2 - row * 0.22); L.hip.rotation.y = s * (row - 1) * 0.5; rig.add(L.hip); }
+    const card = K.box(0.34, 0.24, 0.02, K.toon(0xfff1d8, 0.3), 0, 0.52, 0.66, 0); card.rotation.x = -0.5; rig.add(card);
+    for (const s of [-1, 1]) { const h = K.mesh(new THREE.SphereGeometry(0.07, 8, 6), v.skin, 0.17 * s, 0.5, 0.64); rig.add(h, bone(V(0.3 * s, 0.4, 0.45), V(0.17 * s, 0.5, 0.62), 0.016)); low.push(h); }
+  }
+  v.quirk = (v, dt, t) => {
+    // rehearsing the speech, under his breath, nodding on the beat
+    const go = Math.sin(t * 0.7) > -0.2, beat = Math.abs(Math.sin(t * 4.2));
+    if (go && v.talk <= 0) v.mouth.scale.y = 1 + beat * 0.9;
+    v.head.rotation.x = go ? beat * 0.1 : 0;
+    hands[1].position.y = h0[1].y + (go ? beat * 0.18 : 0);
+    if (tier >= 3) {
+      for (let i = 0; i < x.hatParts.length; i++) x.hatParts[i].position.y = hat0[i] + 0.55 + beat * 0.04;
+      for (const w of wings) w.rotation.x = Math.sin(t * 40) * 0.2;
+      const blink = (t % 3.2) < 0.12 ? 0.1 : 1; // all at once
+      for (const sp of spots) sp.scale.y = blink;
+    }
+  };
+}
+
+function twin(K, v, tier) {
+  const { head, rig, x } = v;
+  v.phase = 0; // the same breath, the same sway, to the frame
+  if (tier >= 2) {
+    for (const t of x.tails) t.scale.setScalar(0.6);
+    for (const s of [-1, 1]) { const a = V(0.42 * s, 0.18, -0.06), k = V(0.72 * s, 0.62, 0.05), tip = V(0.86 * s, 0.7, 0.42); head.add(bone(a, k, 0.016), bone(k, tip, 0.012)); }
+    // plates down the back
+    for (let i = 0; i < 5; i++) { const y = 0.82 - i * 0.16, r = 0.27 + i * 0.05; const p = K.ink(new THREE.Mesh(ball, SHELL)); p.scale.set(0.2, 0.06, 0.1); p.position.set(0, y, -r); p.rotation.x = -0.3; rig.add(p); }
+    // and a fringe of little legs under the hem
+    for (const f of v.feet) f.visible = false;
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); rig.add(bone(V(c * 0.4, 0.12, sn * 0.4), V(c * 0.58, 0.08, sn * 0.58), 0.016), bone(V(c * 0.58, 0.08, sn * 0.58), V(c * 0.62, 0, sn * 0.62), 0.012)); }
+  }
+  if (tier >= 3) { // fangs at the corners of the smile
+    for (const s of [-1, 1]) { const m = K.ink(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 5, 10, 1.6), SHELL)); m.position.set(0.1 * s, -0.2, 0.44); m.rotation.set(Math.PI / 2, 0, s > 0 ? Math.PI - 0.3 : 0.3); head.add(m); }
+    v.hold = v.hands.map(h => h.position.clone());
+  }
+  v.quirk = (v) => { v.head.rotation.z = 0.22; }; // heads tilted the same way
+}
+
+// The twins at the end: one long body between them. story.js keeps it in place.
+export function makeTwinLink(K) {
+  const g = new THREE.Group(), N = 10, segs = [];
+  const mat = new THREE.MeshPhongMaterial({ color: 0x5a3626, specular: 0xffc8a0, shininess: 60, emissive: 0x120806 });
+  for (let i = 0; i < N; i++) {
+    const s = new THREE.Group(), b = K.ink(new THREE.Mesh(ball, i % 2 ? mat : SHELL)); b.scale.set(0.2, 0.12, 0.15); s.add(b);
+    for (const k of [-1, 1]) s.add(bone(V(0.15 * k, 0, 0), V(0.32 * k, 0.08, 0.04), 0.014), bone(V(0.32 * k, 0.08, 0.04), V(0.4 * k, -0.3, 0.06), 0.012));
+    g.add(s); segs.push(s);
+  }
+  const pa = V(0, 0, 0), pb = V(0, 0, 0), c = V(0, 0, 0), p = V(0, 0, 0), q = V(0, 0, 0), rel = V(0, 0, 0);
+  const waist = (vv, out) => { const yw = vv.group.rotation.y, sc = vv.group.scale.x; out.set(-Math.sin(yw) * 0.4 * sc, 0.38 * sc, -Math.cos(yw) * 0.4 * sc).add(vv.group.position); };
+  const bez = (u, out) => out.copy(pa).multiplyScalar((1 - u) * (1 - u)).addScaledVector(c, 2 * u * (1 - u)).addScaledVector(pb, u * u);
+  function reach(me, other) { // the inner hand reaches for the other one's
+    if (!me.hold) return;
+    const yw = me.group.rotation.y, sc = me.group.scale.x;
+    rel.subVectors(other.group.position, me.group.position).divideScalar(sc);
+    const lx = rel.x * Math.cos(yw) - rel.z * Math.sin(yw), lz = rel.x * Math.sin(yw) + rel.z * Math.cos(yw), d = Math.hypot(lx, lz) || 1, r = Math.min(0.85, d / 2);
+    const i = lx > 0 ? 1 : 0; me.hands[1 - i].position.copy(me.hold[1 - i]);
+    me.hands[i].position.set(lx / d * r, 0.55, lz / d * r);
+  }
+  function update(A, B, t) {
+    waist(A, pa); waist(B, pb);
+    const ya = A.group.rotation.y, yb = B.group.rotation.y;
+    c.addVectors(pa, pb).multiplyScalar(0.5); c.x -= (Math.sin(ya) + Math.sin(yb)) * 0.55; c.z -= (Math.cos(ya) + Math.cos(yb)) * 0.55; c.y = Math.min(pa.y, pb.y) - 0.35;
+    for (let i = 0; i < N; i++) {
+      const u = (i + 1) / (N + 1); bez(u, p); bez(Math.min(1, u + 0.02), q);
+      const s = segs[i]; s.position.copy(p); s.position.y += Math.sin(t * 7 + i * 0.9) * 0.02;
+      s.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI / 2;
+    }
+    reach(A, B); reach(B, A);
+  }
+  return { group: g, update };
+}
+
+function ida(K, v, tier) {
+  const { head, rig, hands, x } = v;
+  const glove = K.toon(0x3a2e4a, 0.2); for (const h of hands) h.material = glove;
+  const behind = [V(-0.14, 0.42, -0.42), V(0.14, 0.42, -0.42)], glasses = V(0.24, 1.24, 0.5);
+  const gold = new THREE.MeshPhongMaterial({ color: 0xc8a02a, specular: 0xfff0a0, shininess: 120, emissive: 0x3a2a04, flatShading: true });
+  const wingM = WINGM.clone(); wingM.color.set(0.7, 1, 0.75); wingM.opacity = 0.32;
+  if (tier >= 2) {
+    // claws through the fingertips of the gloves
+    for (const [i, h] of hands.entries()) for (let k = -1; k <= 1; k++) h.add(bone(V(k * 0.05, 0, 0.06), V(k * 0.07, -0.04 * (i ? 1 : -1), 0.17), 0.01));
+    // gold behind the lenses
+    for (const e of v.eyes) e.visible = false;
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(ball, gold); l.scale.set(tier >= 3 ? 0.16 : 0.1, tier >= 3 ? 0.15 : 0.1, tier >= 3 ? 0.1 : 0.04); l.position.set(0.18 * s, -0.02, tier >= 3 ? 0.46 : 0.47); head.add(l); }
+    // a shawl, and something under it
+    const shawlM = K.toon(0x6a7a6a, 0.25), sh = K.mesh(new THREE.TorusGeometry(0.33, 0.11, 8, 20), shawlM, 0, 0.82, 0); sh.rotation.x = Math.PI / 2; rig.add(sh);
+    if (tier === 2) { const lump = K.ink(new THREE.Mesh(ball, shawlM)); lump.scale.set(0.34, 0.36, 0.16); lump.position.set(0, 0.62, -0.36); rig.add(lump); }
+  }
+  if (tier === 2) for (const s of [-1, 1]) { // antennae, pinned flat in her hair
+    const a = V(0.1 * s, 0.4, 0.3), k = V(0.14 * s, 0.5, -0.3), tip = V(0.2 * s, 0.22, -0.72);
+    head.add(bone(a, k, 0.014), bone(k, tip, 0.012)); head.add(K.mesh(new THREE.SphereGeometry(0.03, 6, 4), K.toon(0xd9a066), 0.13 * s, 0.5, -0.05, 0));
+  }
+  if (tier >= 3) {
+    for (const s of [-1, 1]) { const a = V(0.1 * s, 0.4, 0.3), k = V(0.3 * s, 0.9, 0.55), tip = V(0.42 * s, 0.78, 1.0); head.add(bone(a, k, 0.014), bone(k, tip, 0.011)); }
+    // wings folded like a tent over her back
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(ball, wingM); w.scale.set(0.02, 0.62, 0.3); w.position.set(0.16 * s, 0.5, -0.5); w.rotation.set(-0.35, 0, 0.3 * s); rig.add(w); }
+    // and a second pair of gloved hands, folded across her chest
+    for (const s of [-1, 1]) { const h = K.mesh(new THREE.SphereGeometry(0.09, 8, 6), glove, -0.1 * s, 0.68, 0.42); rig.add(h, bone(V(0.3 * s, 0.72, 0.12), V(-0.1 * s, 0.68, 0.4), 0.02)); }
+  }
+  v.quirk = (v, dt, t) => {
+    // hands behind her back, except to touch her glasses
+    const c = t % 6.5, up = c < 0.9 ? Math.sin(c / 0.9 * Math.PI) : 0;
+    hands[0].position.copy(behind[0]);
+    hands[1].position.copy(behind[1]).lerp(glasses, up);
+    v.head.rotation.x = tier >= 3 ? 0.35 : 0.18; // eyes down
+  };
+}
+
+function fen(K, v, tier) {
+  const { head, rig, hands, x } = v;
+  const sleeve = K.toon(0x4a7a7a, 0.2), teal = new THREE.MeshPhongMaterial({ color: 0x2a7a8a, specular: 0xb0ffff, shininess: 90, emissive: 0x062024 });
+  const eyeM = new THREE.MeshPhongMaterial({ color: 0x1a4a5a, specular: 0xc0ffff, shininess: 120, emissive: 0x0a2a30, flatShading: true });
+  if (tier >= 2) { hands[0].position.set(-0.46, 0.22, 0.42); hands[1].position.set(0.5, 0.3, 0.42); x.prop.position.add(V(0.1, -0.2, 0.24)); }
+  // arms wrapped in net, shoulder to fingers
+  for (const [i, h] of hands.entries()) {
+    const s = i ? 1 : -1, sh = V(0.34 * s, 0.72, 0.02), el = tier >= 2 ? V(0.56 * s, 0.5, 0.06) : null;
+    const segs = el ? [[sh, el], [el, h.position]] : [[sh, h.position]];
+    for (const [a, b] of segs) rig.add(bone(a, b, 0.07, sleeve), bone(a, b, 0.085, NETM));
+    const n = new THREE.Mesh(ball, NETM); n.scale.setScalar(0.135); h.add(n);
+  }
+  let jaw = null; const wings = [];
+  if (tier >= 2) {
+    // the hat pulled down, over eyes that are far too big
+    x.brim.rotation.x = 0.42; x.brim.position.y -= 0.05;
+    for (const e of v.eyes) e.visible = false;
+    for (const s of [-1, 1]) { const e = K.ink(new THREE.Mesh(ball, eyeM)); e.scale.set(0.22, 0.2, 0.18); e.position.set(0.22 * s, 0.04, 0.34); head.add(e); }
+    // a tail
+    const n = tier >= 3 ? 10 : 6;
+    for (let i = 0; i < n; i++) { const u = i / n, m = K.ink(new THREE.Mesh(ball, i % 2 ? teal : SHELL)); m.scale.set(0.09 - u * 0.04, 0.09 - u * 0.04, 0.12); m.position.set(0, 0.34 - u * u * 0.26 - (i === n - 1 ? 0.04 : 0), -0.42 - i * 0.14); m.rotation.x = u * 0.4; rig.add(m); }
+  }
+  if (tier >= 3) {
+    // four wings, tied flat against her back
+    for (const s of [-1, 1]) for (const k of [0, 1]) {
+      const p = new THREE.Group(); p.position.set(0.12 * s, 0.85 - k * 0.12, -0.36); p.rotation.set(-0.15, 0, s * (0.12 + k * 0.22)); rig.add(p); wings.push(p);
+      const w = new THREE.Mesh(ball, WINGM); w.scale.set(0.11, 0.62, 0.02); w.position.y = -0.55; p.add(w);
+      const nn = new THREE.Mesh(ball, NETM); nn.scale.set(0.12, 0.64, 0.03); nn.position.y = -0.55; p.add(nn);
+    }
+    // a jaw folded under her chin, that shoots out
+    jaw = new THREE.Group(); jaw.position.set(0, -0.36, 0.22); head.add(jaw);
+    const pl = K.ink(new THREE.Mesh(ball, SHELL)); pl.scale.set(0.14, 0.04, 0.16); pl.position.z = 0.1; jaw.add(pl);
+    for (const s of [-1, 1]) { const hk = K.ink(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 5, 10, 1.8), SHELL)); hk.position.set(0.06 * s, 0, 0.26); hk.rotation.set(Math.PI / 2, 0, s > 0 ? Math.PI - 0.3 : 0.3); jaw.add(hk); }
+  }
+  v.quirk = (v, dt, t, look) => {
+    snapHead(v, dt, look); v.head.rotation.z *= 0.3; // perfectly still, and then not
+    for (const [i, w] of wings.entries()) w.rotation.x = -0.15 + (Math.sin(t * 50 + i) > 0.9 ? 0.06 : 0);
+    if (jaw) { const c = (t + v.phase * 3) % 5.5, k = c < 0.07 ? c / 0.07 : c < 0.4 ? 1 - (c - 0.07) / 0.33 : 0; jaw.position.z = 0.22 + k * 0.5; jaw.position.y = -0.36 + k * 0.08; }
+  };
+}
+
+function wick(K, v, tier) {
+  const { head, rig, x } = v;
+  const glow = new THREE.MeshPhongMaterial({ color: 0x8a9a3a, specular: 0xf0ffb0, shininess: 50 }), base = new THREE.Color(2.2, 2.9, 0.7);
+  x.brim.rotation.x = 0.3; x.brim.position.y -= 0.06; x.hat.position.y -= 0.04; // lower, every time you see him
+  const under = new THREE.Mesh(ball, glow); under.scale.set(0.3, 0.04, 0.3); under.position.y = 0.03; rig.add(under);
+  if (tier >= 2) {
+    // a lit abdomen under the coat tails
+    const n = tier >= 3 ? 6 : 4;
+    for (let i = 0; i < n; i++) { const lit = i >= n - (tier >= 3 ? 3 : 2), r = 0.16 + (tier >= 3 ? 0.08 : 0) - i * 0.012; const m = lit ? new THREE.Mesh(ball, glow) : K.ink(new THREE.Mesh(ball, SHELL)); m.scale.set(r, r * 0.8, r * 0.9); m.position.set(0, 0.28 - i * 0.05, -0.3 - i * (tier >= 3 ? 0.2 : 0.15)); rig.add(m); }
+    // antennae from under the brim, bent down over his face
+    for (const s of [-1, 1]) { const a = V(0.14 * s, 0.1, 0.42), k = V(0.3 * s, 0.0, 0.7), tip = V(0.34 * s, -0.38, 0.74); head.add(bone(a, k, 0.014), bone(k, tip, 0.012)); }
+    // in the shade of the hat, two little lights
+    for (const e of v.eyes) e.visible = false;
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(ball, glow); e.scale.set(0.035, 0.03, 0.02); e.position.set(0.16 * s, -0.02, 0.46); head.add(e); }
+  }
+  if (tier >= 3) {
+    for (const f of v.feet) f.visible = false;
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1, row = i >> 1, L = makeLeg(s, 0.22, 0.34, 0.022); L.hip.position.set(0.2 * s, 0.22, 0.12 - row * 0.3); L.hip.rotation.y = s * (row - 0.5) * 0.6; rig.add(L.hip); }
+    if (x.flame) x.flame.material = glow; // the lamp is the same light
+  }
+  v.quirk = (v, dt, t) => {
+    let k;
+    if (tier >= 3) { const c = t % 6; k = 0.12; for (const s of [0, 0.5, 1, 1.5, 3]) if (c >= s) k = Math.max(k, Math.exp(-(c - s) * 9)); } // four, then one
+    else k = (tier >= 2 ? 0.45 : 0.22) + Math.sin(t * 1.2) * 0.12;
+    glow.emissive.copy(base).multiplyScalar(k);
   };
 }
 

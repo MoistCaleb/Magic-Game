@@ -3,7 +3,7 @@ import { GEO } from './world.js';
 import { makeKit, makeMantis, animMantis, makeVillager, animVillager, makeCottage, collideBoxes, bakeStatic, makeStatue } from './characters.js';
 import { createDialogue, renderPortrait } from './dialogue.js';
 import { createSceneCam } from './scenecam.js';
-import { corruptVillager, corruptCottage, seeded } from './corruption.js';
+import { corruptVillager, corruptCottage, seeded, makeTwinLink } from './corruption.js';
 import { lostFound } from './quests.js';
 
 // Brambleford: the cottages, the statue in the square, the villagers, Whiskers,
@@ -249,6 +249,9 @@ export function createVillage(ctx) {
     const n = npcs[id]; n.id = id; n.v = buildNpc(id); n.pos = new THREE.Vector3(n.home.x, 0, n.home.z); n.yaw = 0;
     n.v.group.position.copy(n.pos); scene.add(n.v.group);
   }
+  let twinLink = null; // at the end the twins are one long thing
+  function linkTwins() { if (twinLink) scene.remove(twinLink.group); twinLink = tier >= 3 ? makeTwinLink(K) : null; if (twinLink) scene.add(twinLink.group); }
+  linkTwins();
   // The world's corruption tier changed: rebuild the town and the villagers at the new tier.
   function setTier(t) {
     if (t === tier) return; tier = t;
@@ -257,6 +260,7 @@ export function createVillage(ctx) {
       const n = npcs[id], old = n.v.group; scene.remove(old);
       n.v = buildNpc(id); n.v.group.position.copy(old.position); n.v.group.rotation.copy(old.rotation); scene.add(n.v.group);
     }
+    linkTwins();
     tuneVoices();
     if (portraits.mote) makePortraits(); // their portraits change too
   }
@@ -928,6 +932,7 @@ export function createVillage(ctx) {
       n.v.group.rotation.y += dr2 * Math.min(1, dt * 6);
       animVillager(n.v, dt, time, 0, walking ? 0.5 : id === 'bun' && !n.stand && speakerId !== 'bun' && pd > 3.5 ? 1 : 0);
     }
+    if (twinLink) twinLink.update(npcs.clover.v, npcs.pea.v, time);
     // the statue's weathervane star spins; chimneys smoke
     if (moteStar) moteStar.rotation.y += dt * 0.8;
     if ((smokeT -= dt) < 0) {
